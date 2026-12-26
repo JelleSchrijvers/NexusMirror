@@ -1,9 +1,11 @@
 import { memo } from 'react'
 import { useNow } from '../../hooks/useNow.ts'
+import { useSettings } from '../../settings/settingsContext.ts'
 import { arcPath } from '../../utils/ring.ts'
 import {
   dayProgress,
   formatDayMonth,
+  formatDayPeriod,
   formatTime,
   formatWeekday,
 } from '../../utils/time.ts'
@@ -52,6 +54,7 @@ function tickState(second: number, currentSecond: number): TickState {
 
 export function OrbitClock() {
   const now = useNow()
+  const { timeFormat } = useSettings().settings
   const currentSecond = now.getSeconds()
 
   return (
@@ -71,9 +74,14 @@ export function OrbitClock() {
       </svg>
       <div className={styles.readout}>
         <p className={styles.weekday}>{formatWeekday(now)}</p>
-        <time className={styles.time} dateTime={now.toISOString()}>
-          {formatTime(now)}
-        </time>
+        <div className={styles.timeRow}>
+          <time className={styles.time} dateTime={now.toISOString()}>
+            {formatTime(now, timeFormat)}
+          </time>
+          {timeFormat === '12h' && (
+            <span className={styles.period}>{formatDayPeriod(now)}</span>
+          )}
+        </div>
         <p className={styles.date}>{formatDayMonth(now)}</p>
       </div>
     </section>

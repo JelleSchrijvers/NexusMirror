@@ -1,0 +1,59 @@
+/* Measured in --a, the app unit (see index.css). */
+.launcher {
+  display: flex;
+  flex-direction: column;
+  gap: calc(24 * var(--a));
+  height: 100%;
+}
+
+.title {
+  margin: 0;
+  font-size: calc(44 * var(--a));
+  font-weight: 300;
+  line-height: calc(56 * var(--a));
+}
+
+/* More rows than fit scroll here instead of running over the footer. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: calc(236 * var(--a));
+  gap: calc(24 * var(--a));
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(24 * var(--a));
+  padding: calc(20 * var(--a)) calc(12 * var(--a));
+  border: max(1px, calc(2 * var(--a))) solid var(--color-tick);
+  border-radius: calc(28 * var(--a));
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Drawn inwards, over the border, so the scrolling grid cannot clip it. */
+.tile:focus-visible {
+  outline: max(2px, calc(4 * var(--a))) solid var(--color-accent);
+  outline-offset: calc(-1 * max(2px, calc(4 * var(--a))));
+}
+
+.icon {
+  width: calc(84 * var(--a));
+  height: calc(84 * var(--a));
+  color: var(--color-accent);
+}
+
+.name {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: max(11px, calc(28 * var(--a)));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -1,0 +1,31 @@
+.list {
+  width: 100%;
+  max-width: calc(920 * var(--a));
+  height: calc(494 * var(--a));
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: calc(104 * var(--a));
+  border-top: calc(2 * var(--a)) solid var(--color-tick);
+}
+
+.label {
+  margin: 0;
+  font-size: calc(34 * var(--a));
+  font-weight: 300;
+}
+
+.value {
+  margin: 0;
+  font-size: calc(34 * var(--a));
+  text-align: right;
+}
+
+.offline {
+  color: var(--color-warning);
+}

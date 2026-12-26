@@ -1,3 +1,5 @@
+import type { TimeFormat } from '../settings/settings.ts'
+
 export const CLOCK_LOCALE = 'en-GB'
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000
@@ -19,8 +21,18 @@ const dayMonthFormatter = new Intl.DateTimeFormat(CLOCK_LOCALE, {
   month: 'long',
 })
 
-export function formatTime(date: Date): string {
-  return timeFormatter.format(date)
+// The 12h form omits AM/PM so the digits can be shown large; use
+// formatDayPeriod for the period.
+export function formatTime(date: Date, timeFormat: TimeFormat = '24h'): string {
+  if (timeFormat === '24h') {
+    return timeFormatter.format(date)
+  }
+  const hour = date.getHours() % 12 || 12
+  return `${hour}:${String(date.getMinutes()).padStart(2, '0')}`
+}
+
+export function formatDayPeriod(date: Date): 'AM' | 'PM' {
+  return date.getHours() < 12 ? 'AM' : 'PM'
 }
 
 export function formatWeekday(date: Date): string {

@@ -1,0 +1,45 @@
+/* Measured in --a, the app unit (see index.css). */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: calc(16 * var(--a));
+  height: calc(80 * var(--a));
+  padding: 0 calc(40 * var(--a));
+  border: max(1px, calc(2 * var(--a))) solid var(--color-tick);
+  border-radius: calc(40 * var(--a));
+  background-color: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: max(11px, calc(28 * var(--a)));
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.pill[data-size='small'] {
+  height: calc(72 * var(--a));
+  padding: 0 calc(32 * var(--a));
+  font-size: max(11px, calc(26 * var(--a)));
+}
+
+.pill[data-emphasis] {
+  border-color: var(--color-accent);
+}
+
+.pill[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-background);
+}
+
+/* White, so it also stands out around a selected (accent) pill. */
+.pill:focus-visible {
+  outline: max(2px, calc(4 * var(--a))) solid var(--color-tick-current);
+  outline-offset: max(2px, calc(4 * var(--a)));
+}
+
+.pill:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

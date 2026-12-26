@@ -1,0 +1,56 @@
+/* Measured in --a, the app unit (see index.css). */
+.window {
+  display: flex;
+  flex-direction: column;
+  gap: calc(24 * var(--a));
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(24 * var(--a));
+  height: calc(72 * var(--a));
+}
+
+.title {
+  margin: 0;
+  overflow: hidden;
+  font-size: calc(44 * var(--a));
+  font-weight: 300;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Focused only from script and not operable, so no ring. */
+.title:focus {
+  outline: none;
+}
+
+/* The content box is 920 x 494. The padding, cancelled by the margin, leaves
+   room for focus rings on controls at its edges. `clip` rather than `hidden`:
+   focusing something inside can never scroll the box. */
+.content {
+  width: calc(940 * var(--a));
+  height: calc(514 * var(--a));
+  margin: calc(-10 * var(--a));
+  padding: calc(10 * var(--a));
+  overflow: clip;
+}
+
+.message {
+  margin: 0;
+  font-size: max(11px, calc(34 * var(--a)));
+  font-weight: 300;
+}
+
+.messageTitle {
+  margin: 0 0 calc(16 * var(--a));
+  color: var(--color-warning);
+}
+
+.messageLine {
+  margin: 0;
+  font-size: max(11px, calc(28 * var(--a)));
+  color: var(--color-muted);
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   dayProgress,
   formatDayMonth,
+  formatDayPeriod,
   formatTime,
   formatWeekday,
   isoWeek,
@@ -19,6 +20,32 @@ describe('formatTime', () => {
 
   it('pads single-digit hours and minutes with a leading zero', () => {
     expect(formatTime(new Date(2026, 11, 26, 9, 5))).toBe('09:05')
+  })
+})
+
+describe('formatTime in 12-hour format', () => {
+  it('shows 0:05 as 12:05', () => {
+    expect(formatTime(new Date(2026, 11, 26, 0, 5), '12h')).toBe('12:05')
+  })
+
+  it('shows 12:00 as 12:00', () => {
+    expect(formatTime(new Date(2026, 11, 26, 12, 0), '12h')).toBe('12:00')
+  })
+
+  it('shows 20:42 as 8:42 without a leading zero', () => {
+    expect(formatTime(new Date(2026, 11, 26, 20, 42), '12h')).toBe('8:42')
+  })
+})
+
+describe('formatDayPeriod', () => {
+  it('returns AM before noon', () => {
+    expect(formatDayPeriod(new Date(2026, 11, 26, 0, 5))).toBe('AM')
+    expect(formatDayPeriod(new Date(2026, 11, 26, 11, 59))).toBe('AM')
+  })
+
+  it('returns PM from noon onwards', () => {
+    expect(formatDayPeriod(new Date(2026, 11, 26, 12, 0))).toBe('PM')
+    expect(formatDayPeriod(new Date(2026, 11, 26, 20, 42))).toBe('PM')
   })
 })
 

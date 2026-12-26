@@ -1,0 +1,29 @@
+/* Measured in --a, the app unit (see index.css). */
+.content {
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(494 * var(--a));
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  box-sizing: border-box;
+  height: calc(130 * var(--a));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: calc(2 * var(--a)) solid var(--color-tick);
+}
+
+.label {
+  font-size: calc(34 * var(--a));
+  font-weight: 300;
+  color: var(--color-text);
+}
+
+.options {
+  display: flex;
+  align-items: center;
+  gap: calc(16 * var(--a));
+}

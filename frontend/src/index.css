@@ -3,6 +3,9 @@
 
   /* One design unit: a pixel of the 1080 x 1920 portrait composition. */
   --u: min(100vw / 1080, 100dvh / 1920);
+  /* App unit: what shared controls are sized in. MirrorShell scales
+     it down in landscape; everywhere else it follows --u. */
+  --a: var(--u);
 
   /* Pure black emits no light, so the two-way mirror stays reflective there. */
   --color-background: #000;

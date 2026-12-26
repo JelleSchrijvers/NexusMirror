@@ -1,0 +1,67 @@
+/* Portrait: the free area under the clock, in the 1080 x 1920 composition. */
+.zone {
+  position: absolute;
+  top: calc(985 * var(--u));
+  left: calc(80 * var(--u));
+  width: calc(920 * var(--u));
+  height: calc(590 * var(--u));
+}
+
+.composition {
+  width: calc(920 * var(--a));
+  height: calc(590 * var(--a));
+}
+
+.nav {
+  position: absolute;
+  bottom: calc(62 * var(--u));
+  left: calc(340 * var(--u));
+  display: flex;
+  justify-content: center;
+  width: calc(400 * var(--u));
+}
+
+/* The element selector outranks PillButton's own class rules in any load order. */
+button.navButton {
+  height: calc(88 * var(--u));
+  padding: 0 calc(44 * var(--u));
+  border-radius: calc(44 * var(--u));
+  font-size: max(11px, calc(30 * var(--u)));
+}
+
+@media (orientation: landscape) {
+  /* No free area here: an opaque panel hides the whole clock ring (680 units
+     wide) and stays clear of the four corners. */
+  .zone {
+    --a: calc(var(--u) * 0.8);
+
+    top: 0;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: calc(760 * var(--u));
+    height: 100%;
+    transform: translateX(-50%);
+    background-color: var(--color-background);
+  }
+
+  .composition {
+    flex-shrink: 0;
+  }
+
+  /* Above the backend status: the ring leaves no room at the bottom centre. */
+  .nav {
+    right: calc(48 * var(--u));
+    bottom: calc(112 * var(--u));
+    left: auto;
+    width: auto;
+  }
+
+  button.navButton {
+    height: calc(72 * var(--u));
+    padding: 0 calc(36 * var(--u));
+    border-radius: calc(36 * var(--u));
+    font-size: max(11px, calc(24 * var(--u)));
+  }
+}
