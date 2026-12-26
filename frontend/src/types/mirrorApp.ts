@@ -13,7 +13,7 @@ export interface BuiltInApp extends MirrorAppBase {
   component: ComponentType
 }
 
-// Not used yet: external links are added in NM-003. Declared now so that code
+// Not used yet: external links are added in a later milestone. Declared now so that code
 // handling MirrorApp has to check `kind` from the start.
 export interface LinkApp extends MirrorAppBase {
   kind: 'link'

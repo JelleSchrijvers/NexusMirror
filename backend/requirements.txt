@@ -1,2 +1,5 @@
 fastapi==0.168.5
 uvicorn==0.58.0
+# Do not upgrade blindly: builds from 0.10.35 on contain a Google usage uploader that cannot be switched off.
+mediapipe==0.10.32
+websockets==17.4

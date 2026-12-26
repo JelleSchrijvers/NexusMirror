@@ -9,6 +9,7 @@ export default defineConfig({
     // plan for production is the same: FastAPI will serve the built frontend.
     proxy: {
       '/api': 'http://127.0.0.1:8000',
+      '/ws': { target: 'ws://127.0.0.1:8000', ws: true },
     },
   },
 })

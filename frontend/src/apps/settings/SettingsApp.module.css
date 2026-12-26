@@ -9,7 +9,7 @@
 
 .row {
   box-sizing: border-box;
-  height: calc(130 * var(--a));
+  height: calc(122 * var(--a));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -26,4 +26,20 @@
   display: flex;
   align-items: center;
   gap: calc(16 * var(--a));
+}
+
+/* Keeps a long note clear of the pills: the label column has its own width. */
+.labelGroup {
+  display: flex;
+  flex-direction: column;
+  gap: calc(6 * var(--a));
+  min-width: 0;
+  max-width: calc(520 * var(--a));
+}
+
+.note {
+  margin: 0;
+  font-size: calc(24 * var(--a));
+  line-height: 1.25;
+  color: var(--color-muted);
 }

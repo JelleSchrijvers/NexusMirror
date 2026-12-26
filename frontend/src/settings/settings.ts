@@ -1,13 +1,19 @@
+import { isCameraIndex } from '../types/tracking.ts'
+
 export type TimeFormat = '24h' | '12h'
 
 export interface Settings {
   timeFormat: TimeFormat
   showDayProgress: boolean
+  handControl: boolean
+  cameraIndex: number
 }
 
 export const DEFAULT_SETTINGS: Readonly<Settings> = {
   timeFormat: '24h',
   showDayProgress: true,
+  handControl: false,
+  cameraIndex: 0,
 }
 
 export const SETTINGS_STORAGE_KEY = 'nexusmirror.settings'
@@ -34,6 +40,13 @@ export function parseSettings(raw: string | null): Settings {
       typeof stored.showDayProgress === 'boolean'
         ? stored.showDayProgress
         : DEFAULT_SETTINGS.showDayProgress,
+    handControl:
+      typeof stored.handControl === 'boolean'
+        ? stored.handControl
+        : DEFAULT_SETTINGS.handControl,
+    cameraIndex: isCameraIndex(stored.cameraIndex)
+      ? stored.cameraIndex
+      : DEFAULT_SETTINGS.cameraIndex,
   }
 }
 

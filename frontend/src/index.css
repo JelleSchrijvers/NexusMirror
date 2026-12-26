@@ -40,3 +40,10 @@
 body {
   margin: 0;
 }
+
+/* Same accent outline as focus, shown on the button the hand points at.
+   Drawn outside the button so it also shows on a selected (accent) pill. */
+button[data-hand-target] {
+  outline: max(2px, calc(4 * var(--a))) solid var(--color-accent);
+  outline-offset: max(2px, calc(4 * var(--a)));
+}

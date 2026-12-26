@@ -1,21 +1,23 @@
 # NexusMirror
 
 NexusMirror is an open-source smart mirror platform: a dark dashboard shown on a
-screen behind a half-transparent mirror, running on an old laptop. The current
-version has a clock dashboard, a launcher with three built-in apps, and a backend
-status check. Hand tracking and gestures are **planned**, not implemented.
+screen behind a half-transparent mirror, running on an old laptop. The dashboard has
+a clock, a launcher with three built-in apps, and a backend status check. Optional
+hand control lets you point and click with one hand in front of the webcam.
 
 ## Status
 
 - Version: `0.1.0-dev`
-- Stage: milestone NM-002 Modular application platform (in review). NM-001
-  Foundation is complete.
+- Stage: milestone NM-003 Hand control (works, still being tuned). NM-001 Foundation and NM-002
+  Modular application platform are complete.
 - Working: "Orbit" clock (local time, weekday and date inside a seconds ring with
   an arc for the day), percentage of the day passed, ISO week number, launcher with
-  the built-in apps, backend status indicator, `GET /api/health` endpoint
-- Not yet implemented: hand tracking, gestures, WebSocket events, link apps and an
-  app store (NM-003), production serving of the frontend, installation on the
-  target laptop
+  the built-in apps, backend status indicator, `GET /api/health` endpoint, and hand
+  control with an open-hand pointer and pinch clicks (from a webcam or the simulator).
+- Measured on the development laptop, not on the Dell. See `docs/PROJECT_STATE.md`.
+- Not yet implemented: swipe and fist gestures, WebSocket events other than hand
+  control, link apps and an app store, production serving of the frontend, and
+  installation on the target laptop.
 
 ## Features
 
@@ -25,8 +27,11 @@ status check. Hand tracking and gestures are **planned**, not implemented.
 - **Calendar:** the current month, with today highlighted. It shows no events yet.
 - **System:** whether the backend is reachable, its version, and when it was last
   checked.
-- **Settings:** 24-hour or 12-hour time, and show or hide the percentage of the day
-  that has passed. Settings are saved in the browser's local storage.
+- **Settings:** 24-hour or 12-hour time, show or hide the percentage of the day
+  that has passed, hand control on or off, and the camera number (0 to 3). Settings
+  are saved in the browser's local storage.
+- **Hand control:** an open hand moves a ring-shaped cursor, and a pinch clicks.
+  See [Hand control](#hand-control).
 - **Keyboard:** Tab moves between controls, Enter activates the focused control, and
   Escape goes back one step: from an app to the launcher, and from the launcher to
   the dashboard.
@@ -42,7 +47,7 @@ app covers the ring.
 
 - Node.js 22.13+ (22.x), 24.x, or 26+, as required by Vitest 5 and jsdom 29. Developed with Node 24.
 - Python 3.14. Developed with Python 3.14.
-- No webcam is needed yet.
+- A webcam is optional. Only hand control uses it, and the simulator needs none.
 
 The dashboard uses the Sora font (SIL Open Font License 1.1), installed from npm
 as `@fontsource-variable/sora` and served locally, so it needs no internet at
@@ -95,6 +100,129 @@ cd backend && .venv/bin/python -m uvicorn app.main:app --reload --reload-dir app
 cd frontend && npm run dev
 ```
 
+## Hand control
+
+Hand control finds one hand in the webcam picture and turns it into a pointer. It is
+off by default. Frames are processed in memory on this computer by MediaPipe Hand
+Landmarker and then discarded. Only the pointer position and the pinch state reach
+the browser.
+
+### 1. Download the hand model
+
+The model file is not in the repository: `backend/models/` is listed in `.gitignore`,
+and its licence is not stated, so it is not redistributed. Download it once from the
+backend folder.
+
+Windows Command Prompt:
+
+```bat
+cd backend
+if not exist models mkdir models
+curl -L -o models\hand_landmarker.task https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/main/hand_landmarker.task
+cd ..
+```
+
+Linux:
+
+```bash
+mkdir -p backend/models
+curl -L -o backend/models/hand_landmarker.task https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/resolve/main/hand_landmarker.task
+```
+
+The file must be at `backend/models/hand_landmarker.task`, or point
+`NEXUSMIRROR_MODEL_PATH` to another location (see below).
+
+### 2. Find your camera number
+
+The laptop's built-in webcam is usually 0. To see which number each camera has, run
+this from the backend folder:
+
+```bat
+cd backend
+.venv\Scripts\python tools\measure_tracking.py --list
+```
+
+It opens cameras 0 to 4, shows each one for a few seconds with its number, and
+prints which ones work. Press q or Esc to stop.
+
+### 3. Turn it on
+
+Open **Settings** in the launcher, set **Hand control** to **On**, and choose the
+**Camera** number. Settings offers 0 to 3. The line under "Hand control" shows the
+status (see Troubleshooting).
+
+### 4. Point and pinch
+
+- **Point:** the ring follows the base of your index finger. Keep the hand open and
+  inside the middle of the picture: the zone is 20% to 80% of the width and 15% to 70%
+  of the height. Moving the hand right moves the ring right, as in a mirror.
+- **Pinch:** touch the tip of your thumb to the tip of your index finger, then release.
+  A pinch clicks the button under the ring, or the nearest button within a short
+  distance. Open your hand wide after the ring appears before you pinch: a hand that
+  appears already pinched does not click.
+- The ring appears after the hand has been in view for 0.2 seconds, and disappears
+  when the hand has been out of view for more than 0.4 seconds.
+- The ring stays still while you hold a pinch.
+
+Details are in [docs/gestures.md](docs/gestures.md).
+
+### Without a camera (simulator)
+
+Set `NEXUSMIRROR_TRACKING_SOURCE=simulator` before starting the backend. A fake hand
+moves across the screen and pinches about every 15 seconds. The simulator does not
+use the webcam or the model file. See the examples below.
+
+### Privacy
+
+- Camera frames stay in memory on this computer. They are not saved, not logged and
+  not sent over a network.
+- The backend sends only the status, the pointer position, the pinch state and the
+  click position.
+- The backend listens on `127.0.0.1` only (see below).
+- `requirements.txt` pins `mediapipe==0.10.32`. The comment there says that builds
+  from 0.10.35 on contain a Google usage uploader that cannot be switched off. Do not
+  upgrade MediaPipe without checking this again. The measurement tool sends no images
+  and saves none.
+
+## Environment variables
+
+The backend reads these when it starts. Restart it after you change them.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NEXUSMIRROR_TRACKING_SOURCE` | `camera` | `camera` uses the webcam. `simulator` uses a fake hand. Any other value stops the backend at startup. |
+| `NEXUSMIRROR_MODEL_PATH` | `backend/models/hand_landmarker.task` | Path to the hand model file. |
+| `NEXUSMIRROR_TRACKING_FPS` | `15` | Camera frames processed per second, from 1 to 30. |
+| `NEXUSMIRROR_DETECTION_CONFIDENCE` | `0.7` | Minimum confidence for a hand, above 0 and at most 1. A wrong value stops the backend at startup. |
+
+Set them for one run. PowerShell (the variables last until you close the window or
+run `Remove-Item Env:NAME`):
+
+```powershell
+cd backend
+$env:NEXUSMIRROR_TRACKING_SOURCE = "simulator"
+$env:NEXUSMIRROR_TRACKING_FPS = "10"
+.venv\Scripts\python -m uvicorn app.main:app --reload --reload-dir app --host 127.0.0.1 --port 8000
+```
+
+Bash (the variables last for this command only):
+
+```bash
+cd backend
+NEXUSMIRROR_TRACKING_SOURCE=simulator NEXUSMIRROR_TRACKING_FPS=10 \
+  .venv/bin/python -m uvicorn app.main:app --reload --reload-dir app --host 127.0.0.1 --port 8000
+```
+
+## Why the backend listens on 127.0.0.1
+
+Always start uvicorn with `--host 127.0.0.1`. Do not use `0.0.0.0` or another address.
+
+The hand control WebSocket can switch on the camera. Browsers do not apply CORS rules
+to WebSockets, so any web page open in the browser could try to connect to it. The
+backend therefore accepts a WebSocket only when its origin is localhost. That check
+assumes that only this computer can connect, which is true only while the server
+listens on `127.0.0.1`.
+
 ## Tests and checks
 
 ```bat
@@ -119,6 +247,8 @@ layout rules, the shared hooks and the error boundary.
 
 ## Troubleshooting
 
+### Dashboard and backend
+
 - **"Backend offline" on the dashboard:** the uvicorn server is not running, or
   port 8000 is used by another program. Start the backend in terminal 1 and check
   http://127.0.0.1:8000/api/health.
@@ -129,35 +259,72 @@ layout rules, the shared hooks and the error boundary.
 - **"This app stopped" in an app:** the app threw an error. Go back and open it
   again. The browser console shows the technical details.
 
+### Hand control status (shown under "Hand control" in Settings)
+
+- **"Connecting…"**: the page is opening the connection to the backend. If it stays,
+  the backend is not running. See the next entry.
+- **"No connection to the backend"**: start the backend in terminal 1 and check
+  http://127.0.0.1:8000/api/health. The page retries by itself, after 1, 2, 4 and then
+  5 seconds.
+- **"Starting camera…"**: the camera is opening. The first frame can take up to about
+  5 seconds. If the text stays, check the backend terminal.
+- **"Show your open hand"**: tracking works and no hand is found yet. Hold an open hand
+  in the middle of the picture, with enough light. This is the normal waiting state.
+- **"Camera not available: choose another one or close apps that use it"**: the chosen
+  camera cannot be opened, or it gives no picture. Close Teams, Zoom, a browser or the
+  Camera app, choose another number (run `tools\measure_tracking.py --list`), and check
+  Windows Settings > Privacy & security > Camera. Then turn Hand control Off and On.
+- **"Camera stopped"**: the camera gave no picture for more than 2 seconds. It may be
+  unplugged or in use by another app. Reconnect it, then turn Hand control Off and On.
+- **"Hand model missing: see README"**: `backend/models/hand_landmarker.task` does not
+  exist. Download it (see Hand control, step 1), or set `NEXUSMIRROR_MODEL_PATH`. Then
+  turn Hand control Off and On.
+- **"Hand tracking stopped working"**: the backend could not load the detector or hit
+  an unexpected error. Read the backend terminal. If it says MediaPipe or OpenCV is
+  missing or broken, run `.venv\Scripts\python -m pip install -r requirements.txt`
+  from the backend folder. Then restart the backend.
+
 ## Privacy and network
 
 The backend binds to `127.0.0.1` only, so it is not reachable from other machines
 on the network. The frontend talks to the backend through the Vite dev proxy
-(`/api` to `127.0.0.1:8000`), so no cross-origin requests are made. Settings are
-stored only in the browser's local storage on this machine.
+(`/api` and `/ws` to `127.0.0.1:8000`), so no cross-origin requests are made. Settings
+are stored only in the browser's local storage on this machine. Camera frames stay in
+the backend's memory (see Hand control, Privacy).
 
 ## Project structure
 
 ```text
-backend/                FastAPI app (app/api, app/schemas, app/main.py), pytest tests
+backend/                FastAPI app (app/api, app/schemas, app/main.py),
+  app/tracking/         camera, hand detection, pointer, simulator, WebSocket manager
+  tools/                measure_tracking.py (camera list and speed measurement)
+  models/               hand model file (not in git; see Hand control)
+  tests/                pytest tests
 frontend/
   src/apps/             built-in apps and the registry (registry.ts)
   src/components/       shared UI (PillButton) and the clock and status components
+  src/hand/             hand control: connection, pointer ring, targeting
   src/health/           backend health provider and context
   src/hooks/            shared hooks (useNow)
   src/services/         HTTP call to the health endpoint
   src/settings/         settings model, local storage and context
   src/shell/            launcher, app window, error boundary, navigation
-  src/types/            MirrorApp and API types
+  src/types/            MirrorApp, API and tracking message types
   src/utils/            time and ring helpers
-docs/                   PROJECT_STATE.md (project status), app-development.md
+docs/                   PROJECT_STATE.md, app-development.md, gestures.md
 CHANGELOG.md            release notes
 ```
 
 ## Known limitations
 
-- No hand tracking or gestures yet. Use the mouse or the keyboard.
-- Only built-in apps work. Link apps are typed but show a message until NM-003.
+- Hand control is one hand, an open-hand pointer and a pinch click. There are no swipe
+  or fist gestures yet. A mouse or the keyboard is still needed for anything else.
+- Measured only on the development laptop so far. The Dell and a real-hand acceptance
+  test are pending.
+- On the development laptop, the detector reported a hand in 27 of 60 frames with no
+  hand in view. See [docs/gestures.md](docs/gestures.md).
+- Only built-in apps work. Link apps are typed but show a message until they are
+  implemented in a later milestone.
 - Calendar shows the current month only, with no events. System shows only the
   backend connection.
 - Settings are stored per browser, not per account or device.

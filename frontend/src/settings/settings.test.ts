@@ -7,7 +7,12 @@ import {
   saveSettings,
 } from './settings.ts'
 
-const defaults = { timeFormat: '24h', showDayProgress: true }
+const defaults = {
+  timeFormat: '24h',
+  showDayProgress: true,
+  handControl: false,
+  cameraIndex: 0,
+}
 
 // Replaces a global for one test and puts the original back afterwards.
 let originalStorage: PropertyDescriptor | undefined
@@ -46,12 +51,12 @@ describe('parseSettings', () => {
 
   it('keeps a valid field when another field has the wrong type', () => {
     expect(parseSettings('{"timeFormat":12,"showDayProgress":false}')).toEqual({
-      timeFormat: '24h',
+      ...defaults,
       showDayProgress: false,
     })
     expect(parseSettings('{"timeFormat":"12h","showDayProgress":"no"}')).toEqual({
+      ...defaults,
       timeFormat: '12h',
-      showDayProgress: true,
     })
   })
 
@@ -61,13 +66,30 @@ describe('parseSettings', () => {
 
   it('drops unknown keys', () => {
     expect(parseSettings('{"timeFormat":"12h","theme":"dark"}')).toEqual({
+      ...defaults,
       timeFormat: '12h',
-      showDayProgress: true,
     })
   })
 
+  it('accepts only an integer from 0 to 9 as camera index', () => {
+    for (const bad of ['-1', '10', '1.5', '"1"', 'null', 'true']) {
+      expect(parseSettings(`{"cameraIndex":${bad}}`).cameraIndex).toBe(0)
+    }
+    expect(parseSettings('{"cameraIndex":3}').cameraIndex).toBe(3)
+  })
+
+  it('accepts only a boolean for hand control', () => {
+    expect(parseSettings('{"handControl":"yes"}').handControl).toBe(false)
+    expect(parseSettings('{"handControl":true}').handControl).toBe(true)
+  })
+
   it('accepts a valid stored object', () => {
-    const stored: Settings = { timeFormat: '12h', showDayProgress: false }
+    const stored: Settings = {
+      timeFormat: '12h',
+      showDayProgress: false,
+      handControl: true,
+      cameraIndex: 9,
+    }
     expect(parseSettings(JSON.stringify(stored))).toEqual(stored)
   })
 })

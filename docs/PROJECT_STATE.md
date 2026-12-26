@@ -4,53 +4,69 @@
 0.1.0-dev
 
 ## Current milestone
-NM-002 Modular application platform
+NM-003 Hand control (link apps and app store come after it)
 
 ## Milestone status
-AWAITING USER ACCEPTANCE
+DEBUGGING
 
 ## Completed milestones
 - NM-001 Foundation: completed 2026-12-26, accepted by the project owner, commit 0d9a69e.
+- NM-002 Modular application platform: completed, accepted by the project owner, commit 13b171a.
 
-## Implemented features
-- Frontend: "Orbit" dashboard, portrait-first with a landscape fallback: time, weekday
-  and date inside a 60-tick seconds ring with a day-progress arc; percentage of today
-  passed; ISO week number
-- Frontend: backend status indicator (checking / online / offline), polled every 5 seconds
-- Frontend: self-hosted Sora font (`@fontsource-variable/sora`, OFL-1.1), works offline
-- Frontend (NM-002): launcher with one tile per built-in app; app window with a Back
-  button and Escape; focus moves to the opened app
-- Frontend (NM-002): built-in apps Calendar (current month, today marked, no events),
-  System (backend state, version, last check) and Settings (12/24-hour time, show or
-  hide the percentage of the day passed; saved in localStorage)
-- Frontend (NM-002): app registry in `frontend/src/apps/registry.ts`; shared hooks
-  `useNow`, `useSettings`, `useBackendHealth`; shared `PillButton`
-- Frontend (NM-002): per-app error boundary; the app shows "This app stopped" and the
-  dashboard keeps running
-- Frontend (NM-002): keyboard navigation with Tab, Enter and Escape
-- Frontend (NM-002): link app type declared (`kind: 'link'`); the shell shows "Link apps
-  are not supported yet."
-- Backend: FastAPI app with `GET /api/health` returning `{"status": "ok", "version": "0.1.0-dev"}`
-- Dev setup: Vite dev server proxies `/api` to the backend on 127.0.0.1:8000
-- Documentation: `docs/app-development.md` (adding a built-in app)
+## Working features
 
-Not implemented: hand tracking, gestures, WebSocket events, production serving of the
-frontend by FastAPI, link apps and app store (NM-003), Weather, Calendar events,
-NeuroPlan (NM-004).
+### Tested in software
+Covered by automated tests in the repository (`backend/tests`, `frontend/src/hand`,
+`frontend/src/types/tracking.test.ts`). The pass status of these tests is not recorded
+in this file yet; see Verification status.
+
+- Backend: `GET /api/health` returns `{"status": "ok", "version": "0.1.0-dev"}`.
+- Backend: WebSocket `/ws/tracking`, protocol v1, origin check, shared tracking
+  manager (one camera source for all clients), error statuses.
+- Backend: pointer logic (`pointer.py`): pinch ratio in 3D, hysteresis, appear and lost
+  timing, One Euro smoothing, click position from a short lookback, guards.
+- Backend: camera source with frame grabber, stall detection, and error statuses;
+  simulator source.
+- Backend: `tools/measure_tracking.py` helper functions.
+- Frontend: hand control provider and connection with reconnect, pointer ring, click to
+  nearest button (`targeting.ts`), status texts in Settings.
+- Frontend: "Orbit" dashboard, launcher, built-in apps Calendar, System and Settings,
+  and the per-app error boundary (from NM-001 and NM-002).
+
+### Pending on real hardware
+- Hand control with a real hand on the development laptop's webcam: the pointer and the
+  pinch click have not been tested in a real acceptance run.
+- Hand control on the Dell Latitude 7280: not tested.
+- Measurement on the Dell: not done.
+
+### Measured on the development laptop (not the Dell)
+Measured with `tools/measure_tracking.py` with the preview window on:
+
+- Processed frames: 15.0 per second.
+- Inference time: 23.3 ms average, 26.9 ms at p95.
+- CPU: about 97% of one core.
+- 3D pinch ratio: open hand 1.02 to 1.30; closed (touching) 0.37 to 0.64.
+- Pinches counted: 5 of 5.
+- False detections: a hand was reported in 27 of 60 frames with no hand in view.
+
+Not implemented: swipe and fist gestures, WebSocket events other than hand control, link
+apps and app store (NM-003 scope, still open), Weather, Calendar events, NeuroPlan
+(NM-004), production serving of the frontend by FastAPI.
 
 ## Verification status
 
-Verification for NM-002. Nothing has been run on Windows for this milestone yet.
+Verification for NM-003. Tried once by hand on the Windows development laptop; not run on the Dell yet.
 
 | Check | Status | Where |
 |---|---|---|
-| Type check with TypeScript 6.0.3 (Linux stand-in; the project pins TypeScript 7.1.2) | Passed | Linux |
-| Unit tests with a node:test stand-in (Vitest is not runnable on this Linux setup) | Passed (reported) | Linux |
-| Browser checks in Chromium at 1080x1920, 768x1366, 400x800, 1366x768 and 1920x1080: no overlap, no scrolling of the dashboard, no console errors, keyboard path | Passed | Chromium on Linux |
-| Vitest, oxlint, type check with TypeScript 7.1.2, `vite build` | Pending | Windows |
-| pytest | Pending | Windows |
-| Offline/online switch through the real Vite proxy | Pending | Windows |
-| Dell Latitude 7280 hardware | Not tested | Dell (pending) |
+| Backend pytest (`backend/tests`) | Passed on Linux, Python 3.13 (89 tests) | Windows (pending) |
+| Frontend Vitest, oxlint, type check with TypeScript 7.1.2, `vite build` | Unit tests passed in a stand-in runner (114); real Vitest, oxlint and vite build not run yet | Windows (pending) |
+| Measurement of processing speed, pinch ratio and false detections | Done (see above) | Development laptop |
+| Real-hand acceptance test (point, pinch, click, camera errors) | First try: works, but not well enough yet; tuning needed | Development laptop |
+| Measurement on the Dell Latitude 7280 | Not done | Dell (pending) |
+
+Carried over from NM-002, still pending on Windows: Vitest, oxlint and `vite build` with
+TypeScript 7.1.2; pytest; offline/online switch through the real Vite proxy.
 
 ## Current stack
 
@@ -67,6 +83,8 @@ Verification for NM-002. Nothing has been run on Windows for this milestone yet.
 | @testing-library/dom (dev, tests only) | 10.4.2 | frontend/package.json, package-lock.json |
 | FastAPI | 0.168.5 | backend/requirements.txt |
 | uvicorn | 0.58.0 | backend/requirements.txt |
+| websockets | 17.4 | backend/requirements.txt |
+| mediapipe | 0.10.32 (pinned; see Decisions) | backend/requirements.txt |
 | pytest | 9.2.0 | backend/requirements-dev.txt |
 | httpx2 | 2.18.2 | backend/requirements-dev.txt |
 | Python | 3.14 (developed) | setup instructions in README.md |
@@ -87,6 +105,18 @@ Verification for NM-002. Nothing has been run on Windows for this milestone yet.
 - Develop natively on Windows.
 - NM-002: apps open in the free zone below the clock. In landscape they cover the ring.
 - NM-002: built-in app registry; no router or state library.
+- NM-003: hand control runs in the backend. Frames are processed in memory and never
+  stored, logged or sent; the browser receives only pointer, click and status messages.
+- NM-003: the WebSocket accepts only localhost origins, and the backend listens on
+  127.0.0.1 only.
+- NM-003: first version is one hand, an open-hand pointer and a pinch click. Swipe and
+  fist are postponed.
+- NM-003: pointer uses the index knuckle, and pinch thresholds are 0.70 (enter) and 0.85
+  (release) on the 3D ratio, with hysteresis.
+- NM-003: mediapipe pinned to 0.10.32. The comment in `requirements.txt` says builds from
+  0.10.35 on contain a Google usage uploader that cannot be switched off. Do not upgrade
+  without a new decision.
+- NM-003: Settings offers camera numbers 0 to 3; the backend accepts 0 to 9.
 - NM-003: link apps and an app store next. Spotify, Instagram and TikTok are added as links.
 - No custom Spotify player, because it needs Spotify Premium.
 - NeuroPlan later as a built-in app through its existing API (NM-004, read-only first).
@@ -101,13 +131,21 @@ Verification for NM-002. Nothing has been run on Windows for this milestone yet.
 - Go-ahead for the hardware spike
 
 ## Known issues
-None recorded
+
+- Hand control works with a real hand, but the quality is still poor (first try, 2026-12-27).
+  NM-003 stays open until it is tuned.
+- The detector reported a hand in 27 of 60 frames with no hand in view (development
+  laptop measurement). The appear delay and the open-first rule limit the effect on
+  clicks; this is not yet measured in real use.
 
 ## Next action
-Run the checks and try the apps on Windows. After that, the project owner accepts the
-milestone and it is committed. Then NM-003 (link apps and app store).
+Review NM-003. Run the backend and frontend checks on Windows, then do the real-hand
+acceptance test on the development laptop and the measurement on the Dell. Then the
+project owner accepts the milestone and it is committed.
 
 ## Last review verdict
-APPROVED WITH MINOR ISSUES (NM-002, 2026-12-26). The minor issues were fixed afterwards: missing
+NM-002: APPROVED WITH MINOR ISSUES (2026-12-26). The minor issues were fixed afterwards: missing
 tests for midnight rollover, the poll interval, focus after Back and the 12-hour clock; an
 unneeded `useMemo`; the Node version; focus after an app crash.
+
+NM-003: not reviewed yet (in review).

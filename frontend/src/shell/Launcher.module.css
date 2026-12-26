@@ -39,7 +39,8 @@
 }
 
 /* Drawn inwards, over the border, so the scrolling grid cannot clip it. */
-.tile:focus-visible {
+.tile:focus-visible,
+.tile[data-hand-target] {
   outline: max(2px, calc(4 * var(--a))) solid var(--color-accent);
   outline-offset: calc(-1 * max(2px, calc(4 * var(--a))));
 }

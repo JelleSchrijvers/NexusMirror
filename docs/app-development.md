@@ -14,7 +14,7 @@ the clock, and adds a Back button.
 
 - `builtin`: a component in this repository. This is the only kind that works today.
 - `link`: an external URL. The type exists, but link apps are not usable until
-  NM-003. Until then the shell shows "Link apps are not supported yet."
+  a later milestone. Until then the shell shows "Link apps are not supported yet."
 
 Apps are compiled into the frontend. Nothing is downloaded or loaded at runtime.
 

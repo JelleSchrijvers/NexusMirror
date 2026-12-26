@@ -27,3 +27,28 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - App platform (NM-002): keyboard navigation with Tab, Enter and Escape, with focus
   moved to the app that opens.
 - App platform (NM-002): `docs/app-development.md`, a guide to adding a built-in app.
+- Hand control (NM-003): WebSocket endpoint `/ws/tracking` with protocol v1, carrying
+  `tracking.status`, `hand.pointer` and `hand.click` from the backend, and
+  `tracking.start` and `tracking.stop` from the browser.
+- Hand control (NM-003): webcam tracking with the MediaPipe Hand Landmarker (one hand),
+  a configurable processing rate, and status messages for camera and model errors.
+- Hand control (NM-003): open-hand pointer with smoothing, and a pinch click with
+  hysteresis and guards against accidental clicks. Details in `docs/gestures.md`.
+- Hand control (NM-003): Settings options for Hand control (On or Off) and the camera
+  (0 to 3), with a status line under the label.
+- Hand control (NM-003): simulator source (`NEXUSMIRROR_TRACKING_SOURCE=simulator`) to
+  test the pointer without a camera.
+- Hand control (NM-003): environment variables `NEXUSMIRROR_TRACKING_SOURCE`,
+  `NEXUSMIRROR_MODEL_PATH`, `NEXUSMIRROR_TRACKING_FPS` and
+  `NEXUSMIRROR_DETECTION_CONFIDENCE`.
+- Hand control (NM-003): `backend/tools/measure_tracking.py`, which lists cameras
+  (`--list`) and measures processing speed, pinch ratios and false detections.
+- Hand control (NM-003): `docs/gestures.md`, the pipeline, coordinate system, pinch
+  thresholds, guards, message protocol v1 and tuning guide.
+- Hand control (NM-003): `mediapipe` pinned to 0.10.32 in `backend/requirements.txt`.
+  Newer builds contain a usage uploader, according to the comment in that file.
+
+### Security
+
+- Hand control WebSocket accepts only connections whose origin is localhost, so a web
+  page cannot start the camera. The backend is meant to listen on `127.0.0.1` only.
