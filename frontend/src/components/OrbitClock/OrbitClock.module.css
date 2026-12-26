@@ -1,0 +1,92 @@
+.clock {
+  position: absolute;
+  top: calc(80 * var(--u));
+  left: calc(110 * var(--u));
+  width: calc(860 * var(--u));
+  height: calc(860 * var(--u));
+  /* Text sizes below are relative to the ring, so they shrink and grow with it. */
+  --r: var(--u);
+}
+
+.ring {
+  display: block;
+  width: 100%;
+  height: 100%;
+  fill: none;
+}
+
+.track {
+  stroke: var(--color-ring);
+  stroke-width: 2;
+}
+
+.day {
+  stroke: var(--color-day);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.tick {
+  stroke: var(--color-tick);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.tick[data-major] {
+  stroke-width: 4;
+}
+
+.tick[data-state='passed'] {
+  stroke: var(--color-accent);
+}
+
+.tick[data-state='current'] {
+  stroke: var(--color-tick-current);
+  stroke-width: 6;
+}
+
+.readout {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(18 * var(--r));
+  white-space: nowrap;
+}
+
+.readout p {
+  margin: 0;
+  line-height: normal;
+}
+
+.weekday {
+  font-size: calc(34 * var(--r));
+  color: var(--color-accent);
+}
+
+.time {
+  font-size: calc(200 * var(--r));
+  font-weight: 200;
+  line-height: 1;
+  letter-spacing: calc(-8 * var(--r));
+}
+
+.date {
+  font-size: calc(40 * var(--r));
+  font-weight: 300;
+  color: var(--color-soft);
+}
+
+@media (orientation: landscape) {
+  .clock {
+    top: 50%;
+    left: 50%;
+    width: calc(680 * var(--u));
+    height: calc(680 * var(--u));
+    transform: translate(-50%, -50%);
+    /* The ring is 680 units here instead of the portrait design's 860. */
+    --r: calc(var(--u) * 680 / 860);
+  }
+}

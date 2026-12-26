@@ -1,0 +1,39 @@
+:root {
+  color-scheme: dark;
+
+  /* One design unit: a pixel of the 1080 x 1920 portrait composition. */
+  --u: min(100vw / 1080, 100dvh / 1920);
+
+  /* Pure black emits no light, so the two-way mirror stays reflective there. */
+  --color-background: #000;
+  --color-text: #eef6f8;
+  --color-soft: #c3d3d8;
+  --color-muted: #9db0b7;
+  --color-accent: #5fd4e6;
+  --color-day: #f2b45a;
+  --color-warning: #f2b45a;
+  --color-ring: #16303a;
+  --color-tick: #24434e;
+  --color-tick-current: #fff;
+
+  font-family: 'Sora Variable', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+  background-color: var(--color-background);
+}
+
+@media (orientation: landscape) {
+  :root {
+    --u: min(100vw / 1366, 100dvh / 768);
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
