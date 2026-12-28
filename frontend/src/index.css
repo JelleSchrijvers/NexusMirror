@@ -15,6 +15,8 @@
   --color-accent: #5fd4e6;
   --color-day: #f2b45a;
   --color-warning: #f2b45a;
+  --color-hand-left: var(--color-accent);
+  --color-hand-right: var(--color-day);
   --color-ring: #16303a;
   --color-tick: #24434e;
   --color-tick-current: #fff;
@@ -41,9 +43,13 @@ body {
   margin: 0;
 }
 
-/* Same accent outline as focus, shown on the button the hand points at.
+/* Outline on the button a hand points at, in the colour of that hand's ring.
    Drawn outside the button so it also shows on a selected (accent) pill. */
 button[data-hand-target] {
-  outline: max(2px, calc(4 * var(--a))) solid var(--color-accent);
+  outline: max(2px, calc(4 * var(--a))) solid var(--color-hand-left);
   outline-offset: max(2px, calc(4 * var(--a)));
+}
+
+button[data-hand-target='right'] {
+  outline-color: var(--color-hand-right);
 }

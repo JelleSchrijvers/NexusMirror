@@ -31,7 +31,7 @@ describe('handStatusText', () => {
     const error = (kind: TrackingStatus['error']) =>
       handStatusText('connected', { state: 'error', error: kind, camera: 0 })
     expect(error('camera_unavailable')).toBe(
-      'Camera not available: choose another one or close apps that use it',
+      'Camera busy or missing: try another',
     )
     expect(error('camera_lost')).toBe('Camera stopped')
     expect(error('model_missing')).toBe('Hand model missing: see README')

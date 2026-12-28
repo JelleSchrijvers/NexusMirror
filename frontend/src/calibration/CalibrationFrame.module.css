@@ -1,0 +1,130 @@
+/* Measured in --u, the composition unit (see index.css). */
+.frame {
+  display: grid;
+  grid-template-areas:
+    'text'
+    'stage'
+    'controls';
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  width: 100%;
+  height: 100%;
+  /* Starts at the design's first line, 400 units down. */
+  padding: calc(400 * var(--u)) calc(60 * var(--u)) calc(104 * var(--u));
+  text-align: center;
+}
+
+.text {
+  grid-area: text;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(16 * var(--u));
+}
+
+.label {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: calc(34 * var(--u));
+  font-weight: 400;
+}
+
+.title {
+  margin: 0;
+  font-size: calc(76 * var(--u));
+  font-weight: 200;
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+.subtitle {
+  margin: calc(8 * var(--u)) 0 0;
+  max-width: calc(900 * var(--u));
+  text-wrap: balance;
+  color: var(--color-soft);
+  font-size: calc(36 * var(--u));
+  line-height: 1.35;
+}
+
+.stage {
+  grid-area: stage;
+  justify-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(40 * var(--u));
+  min-height: 0;
+}
+
+.controls {
+  grid-area: controls;
+  display: flex;
+  gap: calc(40 * var(--u));
+  align-self: end;
+}
+
+/* Sized for reading from across the room. Doubled so it outranks PillButton's class. */
+.action.action,
+.primaryAction.primaryAction {
+  height: calc(96 * var(--u));
+  min-width: calc(260 * var(--u));
+  padding: 0 calc(48 * var(--u));
+  font-size: calc(32 * var(--u));
+  border-width: max(2px, calc(2 * var(--u)));
+}
+
+.primaryAction.primaryAction {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+  color: var(--color-background);
+}
+
+@media (orientation: landscape) {
+  .frame {
+    grid-template-areas:
+      'text stage'
+      'controls stage';
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    justify-items: stretch;
+    padding: calc(56 * var(--u)) calc(72 * var(--u));
+  }
+
+  .text {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  /* Keeps the text and the Cancel button clear of the reach dots in the corners. */
+  .frame[data-corners] {
+    padding: calc(120 * var(--u)) calc(200 * var(--u));
+  }
+
+  .title {
+    font-size: calc(64 * var(--u));
+  }
+
+  .subtitle {
+    max-width: none;
+  }
+
+  .stage {
+    gap: calc(28 * var(--u));
+  }
+
+  /* Skeletons and dots are sized in design units; this makes room beside the text. */
+  .frame {
+    --visual-scale: 0.7;
+  }
+
+  .controls {
+    align-self: end;
+    gap: calc(24 * var(--u));
+  }
+
+  .action.action,
+  .primaryAction.primaryAction {
+    min-width: calc(220 * var(--u));
+  }
+}

@@ -1,0 +1,16 @@
+/* Above the hand rings (z-index 1000), below the cursor, over the whole dashboard. */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-size: calc(34 * var(--u));
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen * {
+    transition: none !important;
+  }
+}

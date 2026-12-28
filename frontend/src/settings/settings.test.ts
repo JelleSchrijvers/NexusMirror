@@ -11,6 +11,7 @@ const defaults = {
   timeFormat: '24h',
   showDayProgress: true,
   handControl: false,
+  handCount: 2,
   cameraIndex: 0,
 }
 
@@ -83,11 +84,19 @@ describe('parseSettings', () => {
     expect(parseSettings('{"handControl":true}').handControl).toBe(true)
   })
 
+  it('accepts only 1 or 2 as hand count', () => {
+    for (const bad of ['0', '3', '"1"', 'true', 'null']) {
+      expect(parseSettings(`{"handCount":${bad}}`).handCount).toBe(2)
+    }
+    expect(parseSettings('{"handCount":1}').handCount).toBe(1)
+  })
+
   it('accepts a valid stored object', () => {
     const stored: Settings = {
       timeFormat: '12h',
       showDayProgress: false,
       handControl: true,
+      handCount: 1,
       cameraIndex: 9,
     }
     expect(parseSettings(JSON.stringify(stored))).toEqual(stored)

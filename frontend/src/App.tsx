@@ -1,4 +1,5 @@
 import { mirrorApps } from './apps/registry.ts'
+import { CalibrationScreen } from './calibration/CalibrationScreen.tsx'
 import { BackendStatus } from './components/BackendStatus/BackendStatus.tsx'
 import { DayInfo } from './components/DayInfo/DayInfo.tsx'
 import { OrbitClock } from './components/OrbitClock/OrbitClock.tsx'
@@ -25,6 +26,7 @@ function App() {
               <DayInfo />
               <MirrorShell apps={mirrorApps} />
             </main>
+            <CalibrationScreen />
             <HandCursor />
             <footer>
               <BackendStatus />

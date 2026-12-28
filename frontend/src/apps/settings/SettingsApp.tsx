@@ -2,6 +2,7 @@ import { useId } from 'react'
 import { PillButton } from '../../components/PillButton/PillButton.tsx'
 import { useHandControl } from '../../hand/handControlContext.ts'
 import { useSettings } from '../../settings/settingsContext.ts'
+import { calibrationText } from './calibrationText.ts'
 import { handStatusText } from './handStatusText.ts'
 import styles from './SettingsApp.module.css'
 
@@ -13,7 +14,9 @@ interface OptionRowProps {
   options: {
     label: string
     ariaLabel?: string
-    selected: boolean
+    // Leave it out for a plain action instead of a toggle.
+    selected?: boolean
+    disabled?: boolean
     onSelect: () => void
   }[]
 }
@@ -39,6 +42,7 @@ function OptionRow({ label, note, size = 'normal', options }: OptionRowProps) {
             size={size}
             aria-label={option.ariaLabel}
             selected={option.selected}
+            disabled={option.disabled}
             onClick={option.onSelect}
           >
             {option.label}
@@ -51,7 +55,12 @@ function OptionRow({ label, note, size = 'normal', options }: OptionRowProps) {
 
 export function SettingsApp() {
   const { settings, updateSettings } = useSettings()
-  const { connection, tracking } = useHandControl()
+  const { connection, tracking, calibration, startCalibration } = useHandControl()
+  const { handControl, handCount } = settings
+  const handOption = (count: 1 | 2) => ({
+    selected: handControl && handCount === count,
+    onSelect: () => updateSettings({ handControl: true, handCount: count }),
+  })
 
   return (
     <div className={styles.content}>
@@ -87,21 +96,16 @@ export function SettingsApp() {
       />
       <OptionRow
         label="Hand control"
-        note={
-          settings.handControl ? handStatusText(connection, tracking) : null
-        }
+        note={handControl ? handStatusText(connection, tracking) : null}
         size="small"
         options={[
           {
             label: 'Off',
-            selected: !settings.handControl,
+            selected: !handControl,
             onSelect: () => updateSettings({ handControl: false }),
           },
-          {
-            label: 'On',
-            selected: settings.handControl,
-            onSelect: () => updateSettings({ handControl: true }),
-          },
+          { label: '1 hand', ...handOption(1) },
+          { label: '2 hands', ...handOption(2) },
         ]}
       />
       <OptionRow
@@ -113,6 +117,18 @@ export function SettingsApp() {
           selected: settings.cameraIndex === index,
           onSelect: () => updateSettings({ cameraIndex: index }),
         }))}
+      />
+      <OptionRow
+        label="Calibration"
+        note={calibrationText(calibration.info)}
+        size="small"
+        options={[
+          {
+            label: 'Calibrate',
+            disabled: tracking.state !== 'active',
+            onSelect: startCalibration,
+          },
+        ]}
       />
     </div>
   )

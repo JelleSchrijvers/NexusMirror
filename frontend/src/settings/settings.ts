@@ -1,3 +1,4 @@
+import type { HandCount } from '../types/tracking.ts'
 import { isCameraIndex } from '../types/tracking.ts'
 
 export type TimeFormat = '24h' | '12h'
@@ -6,6 +7,7 @@ export interface Settings {
   timeFormat: TimeFormat
   showDayProgress: boolean
   handControl: boolean
+  handCount: HandCount
   cameraIndex: number
 }
 
@@ -13,6 +15,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   timeFormat: '24h',
   showDayProgress: true,
   handControl: false,
+  handCount: 2,
   cameraIndex: 0,
 }
 
@@ -44,6 +47,10 @@ export function parseSettings(raw: string | null): Settings {
       typeof stored.handControl === 'boolean'
         ? stored.handControl
         : DEFAULT_SETTINGS.handControl,
+    handCount:
+      stored.handCount === 1 || stored.handCount === 2
+        ? stored.handCount
+        : DEFAULT_SETTINGS.handCount,
     cameraIndex: isCameraIndex(stored.cameraIndex)
       ? stored.cameraIndex
       : DEFAULT_SETTINGS.cameraIndex,

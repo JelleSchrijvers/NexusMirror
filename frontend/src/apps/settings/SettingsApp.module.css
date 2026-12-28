@@ -9,7 +9,7 @@
 
 .row {
   box-sizing: border-box;
-  height: calc(122 * var(--a));
+  height: calc(98 * var(--a));
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -30,7 +30,7 @@ export function handStatusText(
 function errorText(error: TrackingStatus['error']): string {
   switch (error) {
     case 'camera_unavailable':
-      return 'Camera not available: choose another one or close apps that use it'
+      return 'Camera busy or missing: try another'
     case 'camera_lost':
       return 'Camera stopped'
     case 'model_missing':

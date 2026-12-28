@@ -1,0 +1,15 @@
+.hand {
+  display: block;
+  overflow: visible;
+  transition: opacity 150ms linear;
+}
+
+.hand[data-dim] {
+  opacity: 0.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hand {
+    transition: none;
+  }
+}

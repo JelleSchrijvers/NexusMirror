@@ -37,6 +37,7 @@ function setup() {
   }
   const connection = openTrackingConnection({
     camera: 1,
+    hands: 2,
     url: 'ws://test/ws/tracking',
     WebSocketImpl: class extends FakeSocket {
       constructor() {
@@ -49,12 +50,18 @@ function setup() {
     onStatus: (status) => events.push(status),
     onPointer: (message) => events.push(message.type),
     onClick: (message) => events.push(message.type),
+    onCalibration: (message) => events.push(message.type),
   })
   const runTimer = () => pending.shift()?.callback()
   return { connection, sockets, pending, delays, events, runTimer }
 }
 
-const start = (camera: number) => ({ v: 1, type: 'tracking.start', camera })
+const start = (camera: number, hands = 2) => ({
+  v: 2,
+  type: 'tracking.start',
+  camera,
+  hands,
+})
 
 describe('openTrackingConnection', () => {
   it('builds the URL from the page address', () => {
@@ -77,9 +84,10 @@ describe('openTrackingConnection', () => {
   it('passes valid messages to their callback and ignores the rest', () => {
     const { sockets, events } = setup()
     const receive = (data: unknown) => sockets[0].onmessage?.({ data })
-    receive('{"v":1,"type":"tracking.status","state":"off","error":null,"camera":null}')
-    receive('{"v":1,"type":"hand.pointer","visible":false,"x":0,"y":0,"pinched":false}')
-    receive('{"v":1,"type":"hand.click","x":0,"y":0}')
+    receive('{"v":2,"type":"tracking.status","state":"off","error":null,"camera":null}')
+    receive('{"v":2,"type":"hand.pointer","hand":"left","visible":false,"x":0,"y":0,"pinched":false}')
+    receive('{"v":2,"type":"hand.click","hand":"right","x":0,"y":0}')
+    receive('{"v":2,"type":"calibration.ended","reason":"failed"}')
     receive('garbage')
     receive(new ArrayBuffer(1))
     expect(events).toEqual([
@@ -87,6 +95,7 @@ describe('openTrackingConnection', () => {
       { state: 'off', error: null, camera: null },
       'hand.pointer',
       'hand.click',
+      'calibration.ended',
     ])
   })
 
@@ -105,18 +114,27 @@ describe('openTrackingConnection', () => {
     expect(delays[5]).toBe(1000)
   })
 
-  it('sends a new start when the camera changes', () => {
+  it('sends a new start when the camera or the hand count changes', () => {
     const { connection, sockets, runTimer } = setup()
     sockets[0].onopen?.()
-    connection.setCamera(1)
-    connection.setCamera(3)
-    expect(sockets[0].sent).toEqual([start(1), start(3)])
+    connection.setSource(1, 2)
+    connection.setSource(3, 2)
+    connection.setSource(3, 1)
+    expect(sockets[0].sent).toEqual([start(1), start(3), start(3, 1)])
 
     sockets[0].onclose?.()
-    connection.setCamera(4)
+    connection.setSource(4, 1)
     runTimer()
     sockets[1].onopen?.()
-    expect(sockets[1].sent).toEqual([start(4)])
+    expect(sockets[1].sent).toEqual([start(4, 1)])
+  })
+
+  it('sends calibration commands only while the socket is open', () => {
+    const { connection, sockets } = setup()
+    connection.calibrate('start')
+    sockets[0].onopen?.()
+    connection.calibrate('save')
+    expect(sockets[0].sent).toEqual([start(1), { v: 2, type: 'calibration.save' }])
   })
 
   it('does not reconnect or report anything after close()', () => {

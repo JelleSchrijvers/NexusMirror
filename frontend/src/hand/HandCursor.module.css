@@ -7,8 +7,13 @@
   width: calc(64 * var(--u));
   height: calc(64 * var(--u));
   pointer-events: none;
+  --hand-color: var(--color-hand-left);
   /* Bridges the gap between 15 Hz position updates. */
   transition: transform 70ms linear;
+}
+
+.cursor[data-hand='right'] {
+  --hand-color: var(--color-hand-right);
 }
 
 .ring {
@@ -17,7 +22,7 @@
   width: 100%;
   height: 100%;
   box-sizing: border-box;
-  border: calc(4 * var(--u)) solid var(--color-accent);
+  border: calc(4 * var(--u)) solid var(--hand-color);
   border-radius: 50%;
   /* Black on both sides keeps the ring visible over bright content. */
   box-shadow:
@@ -28,7 +33,7 @@
 
 .cursor[data-pinched] .ring {
   transform: scale(0.6);
-  background-color: var(--color-accent);
+  background-color: var(--hand-color);
 }
 
 @media (prefers-reduced-motion: reduce) {

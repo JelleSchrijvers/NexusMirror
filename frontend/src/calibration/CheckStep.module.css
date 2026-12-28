@@ -1,0 +1,112 @@
+/* Measured in --u. The spots are placed by viewport fraction, so this layer covers the screen. */
+.check {
+  position: absolute;
+  inset: 0;
+}
+
+.header {
+  position: absolute;
+  top: calc(60 * var(--u));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(10 * var(--u));
+  width: calc(640 * var(--u));
+  text-align: center;
+}
+
+.label {
+  margin: 0;
+  color: var(--color-accent);
+  font-size: calc(34 * var(--u));
+  font-weight: 400;
+}
+
+.title {
+  margin: 0;
+  font-size: calc(76 * var(--u));
+  font-weight: 200;
+  line-height: 1.1;
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--color-soft);
+  font-size: calc(32 * var(--u));
+  line-height: 1.35;
+}
+
+.count {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: calc(30 * var(--u));
+}
+
+.spot {
+  position: absolute;
+  width: calc(150 * var(--u));
+  height: calc(150 * var(--u));
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--color-accent);
+  color: var(--color-background);
+  font: inherit;
+  font-size: calc(32 * var(--u));
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.spot:focus-visible {
+  outline: max(2px, calc(4 * var(--u))) solid var(--color-tick-current);
+  outline-offset: max(2px, calc(4 * var(--u)));
+}
+
+.cancel {
+  position: absolute;
+  left: 50%;
+  bottom: calc(104 * var(--u));
+  transform: translateX(-50%);
+}
+
+.rows {
+  width: 100%;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(24 * var(--u));
+  height: calc(130 * var(--u));
+  border-top: max(2px, calc(2 * var(--u))) solid var(--color-tick);
+  font-size: calc(36 * var(--u));
+  font-weight: 300;
+  text-align: left;
+}
+
+.row dt {
+  font-weight: 300;
+}
+
+.row dd {
+  margin: 0;
+  color: var(--color-accent);
+  font-weight: 400;
+  text-align: right;
+}
+
+@media (orientation: landscape) {
+  .header {
+    top: calc(40 * var(--u));
+  }
+
+  .cancel {
+    bottom: calc(56 * var(--u));
+  }
+}

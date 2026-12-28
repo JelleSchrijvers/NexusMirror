@@ -1,6 +1,9 @@
 import type {
+  CalibrationAction,
+  CalibrationMessage,
   ClientMessage,
   HandClickMessage,
+  HandCount,
   HandPointerMessage,
   TrackingStatus,
 } from '../types/tracking.ts'
@@ -28,17 +31,21 @@ export interface TrackingCallbacks {
   onStatus(status: TrackingStatus): void
   onPointer(message: HandPointerMessage): void
   onClick(message: HandClickMessage): void
+  onCalibration(message: CalibrationMessage): void
 }
 
 export interface TrackingConnectionOptions extends TrackingCallbacks {
   camera: number
+  hands: HandCount
   url?: string
   WebSocketImpl?: SocketConstructor
   timers?: Timers
 }
 
 export interface TrackingConnection {
-  setCamera(camera: number): void
+  setSource(camera: number, hands: HandCount): void
+  // Dropped while the socket is not open: a late command would surprise.
+  calibrate(action: CalibrationAction): void
   close(): void
 }
 
@@ -56,6 +63,7 @@ export function trackingUrl(location: { protocol: string; host: string }): strin
 // also tells the backend that this page no longer needs the camera.
 export function openTrackingConnection({
   camera,
+  hands,
   url = trackingUrl(window.location),
   WebSocketImpl = WebSocket as unknown as SocketConstructor,
   timers = browserTimers,
@@ -63,21 +71,27 @@ export function openTrackingConnection({
   onStatus,
   onPointer,
   onClick,
+  onCalibration,
 }: TrackingConnectionOptions): TrackingConnection {
   let wantedCamera = camera
+  let wantedHands = hands
   let socket: SocketLike | null = null
   let open = false
   let closed = false
   let attempt = 0
   let timerId: unknown
 
+  function send(message: ClientMessage): void {
+    socket?.send(JSON.stringify(message))
+  }
+
   function sendStart(): void {
-    const message: ClientMessage = {
+    send({
       v: PROTOCOL_VERSION,
       type: 'tracking.start',
       camera: wantedCamera,
-    }
-    socket?.send(JSON.stringify(message))
+      hands: wantedHands,
+    })
   }
 
   function connect(): void {
@@ -98,6 +112,8 @@ export function openTrackingConnection({
         onPointer(message)
       } else if (message.type === 'hand.click') {
         onClick(message)
+      } else if (message.type !== 'tracking.status') {
+        onCalibration(message)
       } else {
         const { state, error, camera } = message
         onStatus({ state, error, camera })
@@ -117,13 +133,19 @@ export function openTrackingConnection({
   connect()
 
   return {
-    setCamera(next) {
-      if (next === wantedCamera || closed) {
+    setSource(nextCamera, nextHands) {
+      if ((nextCamera === wantedCamera && nextHands === wantedHands) || closed) {
         return
       }
-      wantedCamera = next
+      wantedCamera = nextCamera
+      wantedHands = nextHands
       if (open) {
         sendStart()
+      }
+    },
+    calibrate(action) {
+      if (open) {
+        send({ v: PROTOCOL_VERSION, type: `calibration.${action}` })
       }
     },
     close() {

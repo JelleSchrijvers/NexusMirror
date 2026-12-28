@@ -45,6 +45,10 @@
   outline-offset: calc(-1 * max(2px, calc(4 * var(--a))));
 }
 
+.tile[data-hand-target='right'] {
+  outline-color: var(--color-hand-right);
+}
+
 .icon {
   width: calc(84 * var(--a));
   height: calc(84 * var(--a));

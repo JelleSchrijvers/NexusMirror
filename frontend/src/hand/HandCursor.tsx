@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react'
+import type { Side } from '../types/tracking.ts'
+import { SIDES } from '../types/tracking.ts'
 import type { HandEvent } from './handControlContext.ts'
 import { useHandControl } from './handControlContext.ts'
-import { findTarget } from './targeting.ts'
+import { DOUBLE_CLICK_MS, findTarget } from './targeting.ts'
 import styles from './HandCursor.module.css'
 
 // Matches the ring's CSS size of 64 units; the snap distance is 48 of those.
@@ -17,35 +19,55 @@ function snapPixels(ring: HTMLElement): number {
   return (ring.getBoundingClientRect().width / RING_UNITS) * SNAP_UNITS
 }
 
+interface Cursor {
+  ring: HTMLDivElement | null
+  target: HTMLElement | null
+  // The first appearance jumps into place; later moves glide.
+  shown: boolean
+}
+
+const newCursor = (): Cursor => ({ ring: null, target: null, shown: false })
+
 export function HandCursor() {
   const { subscribe } = useHandControl()
-  const ringRef = useRef<HTMLDivElement>(null)
-  const targetRef = useRef<HTMLElement | null>(null)
-  // The first appearance jumps into place; later moves glide.
-  const shownRef = useRef(false)
+  const cursorsRef = useRef<Record<Side, Cursor>>({
+    left: newCursor(),
+    right: newCursor(),
+  })
 
   useEffect(() => {
-    const setTarget = (next: HTMLElement | null) => {
-      if (targetRef.current === next) {
+    const cursors = cursorsRef.current
+    let lastClick: { target: HTMLElement | null; at: number } = { target: null, at: 0 }
+
+    const setTarget = (cursor: Cursor, next: HTMLElement | null) => {
+      const previous = cursor.target
+      if (previous === next) {
         return
       }
-      targetRef.current?.removeAttribute('data-hand-target')
-      next?.setAttribute('data-hand-target', '')
-      targetRef.current = next
+      cursor.target = next
+      // The other hand may still point at the button this one just left.
+      const other = SIDES.find((side) => cursors[side].target === previous)
+      if (other) {
+        previous?.setAttribute('data-hand-target', other)
+      } else {
+        previous?.removeAttribute('data-hand-target')
+      }
+      const side = SIDES.find((known) => cursors[known] === cursor)
+      next?.setAttribute('data-hand-target', side ?? '')
     }
 
-    const hide = () => {
-      const ring = ringRef.current
-      if (ring) {
-        ring.hidden = true
-        delete ring.dataset.pinched
+    const hide = (cursor: Cursor) => {
+      if (cursor.ring) {
+        cursor.ring.hidden = true
+        delete cursor.ring.dataset.pinched
       }
-      shownRef.current = false
-      setTarget(null)
+      cursor.shown = false
+      setTarget(cursor, null)
     }
 
     const onEvent = (event: HandEvent) => {
-      const ring = ringRef.current
+      const cursor = cursors[event.hand]
+      const ring = cursor.ring
       if (!ring) {
         return
       }
@@ -53,14 +75,17 @@ export function HandCursor() {
         // Looked up now, not when the pointer last moved: the page may have changed.
         const { clientX, clientY } = toClient(event.x, event.y)
         const target = findTarget(document.body, clientX, clientY, snapPixels(ring))
-        if (target) {
+        const at = performance.now()
+        const repeated = target === lastClick.target && at - lastClick.at < DOUBLE_CLICK_MS
+        if (target && !repeated) {
+          lastClick = { target, at }
           target.focus()
           target.click()
         }
         return
       }
       if (!event.visible) {
-        hide()
+        hide(cursor)
         return
       }
 
@@ -72,7 +97,7 @@ export function HandCursor() {
         delete ring.dataset.pinched
       }
       const transform = `translate(${clientX}px, ${clientY}px) translate(-50%, -50%)`
-      if (shownRef.current) {
+      if (cursor.shown) {
         ring.style.transform = transform
       } else {
         // Without this the ring would slide in from the top-left corner.
@@ -80,26 +105,30 @@ export function HandCursor() {
         ring.style.transform = transform
         ring.getBoundingClientRect()
         ring.style.transition = ''
-        shownRef.current = true
+        cursor.shown = true
       }
-      setTarget(findTarget(document.body, clientX, clientY, snapPixels(ring)))
+      setTarget(cursor, findTarget(document.body, clientX, clientY, snapPixels(ring)))
     }
 
     const unsubscribe = subscribe(onEvent)
     return () => {
       unsubscribe()
-      hide()
+      SIDES.forEach((side) => hide(cursors[side]))
     }
   }, [subscribe])
 
-  return (
+  return SIDES.map((side) => (
     <div
-      ref={ringRef}
+      key={side}
+      ref={(element) => {
+        cursorsRef.current[side].ring = element
+      }}
       className={styles.cursor}
+      data-hand={side}
       aria-hidden="true"
       hidden
     >
       <span className={styles.ring} />
     </div>
-  )
+  ))
 }

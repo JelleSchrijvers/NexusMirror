@@ -17,7 +17,10 @@ class FakeSocket {
   constructor() {
     FakeSocket.made.push(this)
   }
-  send(): void {}
+  sent: { type: string; hands?: number }[] = []
+  send(data: string): void {
+    this.sent.push(JSON.parse(data))
+  }
   close(): void {
     this.closed = true
   }
@@ -36,7 +39,8 @@ function replaceWebSocket(value: unknown): void {
 }
 
 function Probe() {
-  const { connection, subscribe } = useHandControl()
+  const { connection, subscribe, calibration, startCalibration, cancelCalibration } =
+    useHandControl()
   const { updateSettings } = useSettings()
   useEffect(() => subscribe((event) => received.push(event)), [subscribe])
   renders += 1
@@ -48,7 +52,17 @@ function Probe() {
       <button type="button" onClick={() => updateSettings({ handControl: false })}>
         off
       </button>
+      <button type="button" onClick={startCalibration}>
+        calibrate
+      </button>
+      <button type="button" onClick={cancelCalibration}>
+        cancel
+      </button>
+      <button type="button" onClick={() => updateSettings({ handCount: 1 })}>
+        one hand
+      </button>
       <p>{connection}</p>
+      <output>{JSON.stringify(calibration)}</output>
     </>
   )
 }
@@ -86,7 +100,7 @@ describe('HandControlProvider', () => {
     const before = renders
     act(() =>
       FakeSocket.made[0].onmessage?.({
-        data: '{"v":1,"type":"hand.pointer","visible":true,"x":0.5,"y":0.5,"pinched":false}',
+        data: '{"v":2,"type":"hand.pointer","hand":"left","visible":true,"x":0.5,"y":0.5,"pinched":false}',
       }),
     )
     expect(renders).toBe(before)
@@ -113,7 +127,7 @@ describe('HandControlProvider', () => {
     const show = () =>
       act(() =>
         socket.onmessage?.({
-          data: '{"v":1,"type":"hand.pointer","visible":true,"x":0.5,"y":0.5,"pinched":false}',
+          data: '{"v":2,"type":"hand.pointer","hand":"left","visible":true,"x":0.5,"y":0.5,"pinched":false}',
         }),
       )
     const lastVisible = () => {
@@ -125,7 +139,7 @@ describe('HandControlProvider', () => {
     expect(lastVisible()).toBe(true)
     act(() =>
       socket.onmessage?.({
-        data: '{"v":1,"type":"tracking.status","state":"error","error":"camera_lost","camera":0}',
+        data: '{"v":2,"type":"tracking.status","state":"error","error":"camera_lost","camera":0}',
       }),
     )
     expect(lastVisible()).toBe(false)
@@ -134,5 +148,65 @@ describe('HandControlProvider', () => {
     expect(lastVisible()).toBe(true)
     act(() => socket.onclose?.())
     expect(lastVisible()).toBe(false)
+  })
+
+  it('follows a calibration run and forgets it when tracking goes away', () => {
+    render(
+      <SettingsProvider>
+        <HandControlProvider>
+          <Probe />
+        </HandControlProvider>
+      </SettingsProvider>,
+    )
+    fireEvent.click(screen.getByText('on'))
+    const socket = FakeSocket.made[0]
+    act(() => socket.onopen?.())
+    const receive = (message: object) =>
+      act(() => socket.onmessage?.({ data: JSON.stringify({ v: 2, ...message }) }))
+    const state = () => JSON.parse(document.querySelector('output')?.textContent ?? '')
+    const status = (value: string) =>
+      receive({ type: 'tracking.status', state: value, error: null, camera: 0 })
+    const progress = {
+      type: 'calibration.progress',
+      step: 'hands',
+      hand: null,
+      index: 0,
+      total: 1,
+      progress: 0,
+      target: null,
+      hint: null,
+      left_seen: false,
+      right_seen: false,
+    }
+
+    fireEvent.click(screen.getByText('calibrate'))
+    expect(state().active).toBe(false)
+    status('active')
+    receive({ type: 'calibration.info', calibrated_at: null, summary: null })
+    expect(state().info).toEqual({ calibrated_at: null, summary: null })
+    fireEvent.click(screen.getByText('calibrate'))
+    expect(socket.sent.at(-1)?.type).toBe('calibration.start')
+    receive(progress)
+    expect(state().progress.step).toBe('hands')
+
+    fireEvent.click(screen.getByText('cancel'))
+    expect(socket.sent.at(-1)?.type).toBe('calibration.cancel')
+    receive({ type: 'calibration.ended', reason: 'cancelled' })
+    receive(progress)
+    expect(state()).toMatchObject({ active: false, progress: null, lastEnded: 'cancelled' })
+
+    fireEvent.click(screen.getByText('calibrate'))
+    status('off')
+    expect(state()).toEqual({ active: false, progress: null, info: null, lastEnded: 'failed' })
+
+    fireEvent.click(screen.getByText('one hand'))
+    expect(socket.sent.at(-1)).toMatchObject({ type: 'tracking.start', hands: 1 })
+
+    // A lost connection ends the run too: no progress or end will arrive any more.
+    status('active')
+    fireEvent.click(screen.getByText('calibrate'))
+    receive(progress)
+    act(() => socket.onclose?.())
+    expect(state()).toEqual({ active: false, progress: null, info: null, lastEnded: 'failed' })
   })
 })

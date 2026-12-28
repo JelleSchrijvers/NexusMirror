@@ -1,0 +1,122 @@
+.hands {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(100 * var(--visual-scale, 1) * var(--u));
+}
+
+.handColumn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: calc(24 * var(--u));
+}
+
+.caption {
+  margin: 0;
+  color: var(--color-text);
+  font-size: calc(32 * var(--u));
+  font-weight: 400;
+}
+
+.bar {
+  position: relative;
+  width: calc(400 * var(--u));
+  height: calc(8 * var(--u));
+  border-radius: calc(4 * var(--u));
+  background-color: var(--color-tick);
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  background-color: var(--color-accent);
+  transition: width 150ms linear;
+}
+
+.hint {
+  margin: 0;
+  min-height: 1.35em;
+  color: var(--color-muted);
+  font-size: calc(30 * var(--u));
+}
+
+.count {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: calc(30 * var(--u));
+}
+
+.pinchDots {
+  display: flex;
+  gap: calc(40 * var(--u));
+}
+
+.pinchDot {
+  width: calc(40 * var(--u));
+  height: calc(40 * var(--u));
+  box-sizing: border-box;
+  border: calc(3 * var(--u)) solid #5b7883;
+  border-radius: 50%;
+}
+
+.pinchDot[data-filled] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+}
+
+/* Covers the whole screen, so the dots sit in the corners as in the design. */
+.field {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.spot {
+  position: absolute;
+  box-sizing: border-box;
+  width: calc(36 * var(--u));
+  height: calc(36 * var(--u));
+  border: calc(3 * var(--u)) solid #5b7883;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.spot[data-state='done'],
+.spot[data-state='active'] {
+  border-color: var(--color-accent);
+  background-color: var(--color-accent);
+}
+
+.ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(144 * var(--u));
+  height: calc(144 * var(--u));
+  transform: translate(-50%, -50%);
+  overflow: visible;
+}
+
+.ringTrack,
+.ringArc {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.ringTrack {
+  stroke: var(--color-tick);
+}
+
+.ringArc {
+  stroke: var(--color-accent);
+}
+
+/* The top and bottom dots sit 6% from the screen edge: the ring must fit there. */
+@media (orientation: landscape) {
+  .ring {
+    width: min(calc(144 * var(--u)), 12vh);
+    height: min(calc(144 * var(--u)), 12vh);
+  }
+}

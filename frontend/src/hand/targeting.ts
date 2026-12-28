@@ -1,3 +1,6 @@
+// Two hands pinching one button at nearly the same moment mean one click.
+export const DOUBLE_CLICK_MS = 300
+
 export interface RectLike {
   left: number
   top: number
@@ -50,7 +53,8 @@ export function findTarget(
   let nearestDistance = Infinity
 
   for (const button of root.querySelectorAll<HTMLButtonElement>('button')) {
-    if (button.disabled || isHidden(button)) {
+    // data-no-hand: for mouse and keyboard only, so a stray pinch cannot press it.
+    if (button.disabled || button.hasAttribute('data-no-hand') || isHidden(button)) {
       continue
     }
     const rect = button.getBoundingClientRect()
