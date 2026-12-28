@@ -6,7 +6,11 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
 
-from app.schemas.tracking import TrackingStart, client_message_adapter
+from app.schemas.tracking import (
+    CalibrationCommand,
+    TrackingStart,
+    client_message_adapter,
+)
 from app.tracking.manager import TrackingClient, TrackingManager
 
 logger = logging.getLogger(__name__)
@@ -75,7 +79,9 @@ async def _receive(
             logger.debug("Ignored an invalid tracking message")
             continue
         if isinstance(message, TrackingStart):
-            manager.request_start(client, message.camera)
+            manager.request_start(client, message.camera, message.hands)
+        elif isinstance(message, CalibrationCommand):
+            manager.calibration(client, message.action)
         else:
             manager.request_stop(client)
 

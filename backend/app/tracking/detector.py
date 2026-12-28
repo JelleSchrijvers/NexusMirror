@@ -1,4 +1,4 @@
-"""One hand in one camera frame, with MediaPipe's hand landmarker.
+"""The hands in one camera frame, with MediaPipe's hand landmarker.
 
 Shared by the camera source and tools/measure_tracking.py. OpenCV and MediaPipe
 are passed in, so importing this module works without them.
@@ -7,6 +7,7 @@ are passed in, so importing this module works without them.
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +18,15 @@ from app.tracking.pointer import Point, Point3D
 MIN_CONFIDENCE = 0.7
 INFERENCE_WIDTH = 640
 
-# (image points, 3D points in metres)
-Hand = tuple[list[Point], list[Point3D]]
+
+@dataclass(frozen=True)
+class Hand:
+    """One detection, in the order and with the label MediaPipe gave it."""
+
+    image: list[Point]  # fractions of the unmirrored camera image
+    world: list[Point3D]  # metres
+    label: str | None = None  # MediaPipe's "Left" or "Right"; see hands.py
+    score: float = 1.0  # confidence in the label
 
 
 def next_timestamp_ms(now_ms: int, previous_ms: int) -> int:
@@ -28,14 +36,19 @@ def next_timestamp_ms(now_ms: int, previous_ms: int) -> int:
 
 class HandDetector:
     def __init__(
-        self, cv2: Any, mp: Any, model: Path, confidence: float = MIN_CONFIDENCE
+        self,
+        cv2: Any,
+        mp: Any,
+        model: Path,
+        confidence: float = MIN_CONFIDENCE,
+        num_hands: int = 1,
     ) -> None:
         vision = mp.tasks.vision
         options = vision.HandLandmarkerOptions(
             # A buffer avoids MediaPipe's trouble with some Windows file paths.
             base_options=mp.tasks.BaseOptions(model_asset_buffer=model.read_bytes()),
             running_mode=vision.RunningMode.VIDEO,
-            num_hands=1,
+            num_hands=num_hands,
             min_hand_detection_confidence=confidence,
             min_hand_presence_confidence=confidence,
         )
@@ -44,8 +57,8 @@ class HandDetector:
         self._landmarker = vision.HandLandmarker.create_from_options(options)
         self._timestamp_ms = 0
 
-    def detect(self, frame: Any) -> tuple[Hand | None, float]:
-        """Return (hand or None, inference time in ms)."""
+    def detect(self, frame: Any) -> tuple[list[Hand], float]:
+        """Return (hands, inference time in ms)."""
         height, width = frame.shape[:2]
         if width > INFERENCE_WIDTH:  # some cameras ignore the requested size
             frame = self._cv2.resize(
@@ -59,11 +72,18 @@ class HandDetector:
         start = time.perf_counter()
         result = self._landmarker.detect_for_video(image, self._timestamp_ms)
         elapsed_ms = (time.perf_counter() - start) * 1000
-        if not result.hand_landmarks:
-            return None, elapsed_ms
-        points = [(p.x, p.y) for p in result.hand_landmarks[0]]
-        world = [(p.x, p.y, p.z) for p in result.hand_world_landmarks[0]]
-        return (points, world), elapsed_ms
+        hands = [
+            Hand(
+                image=[(p.x, p.y) for p in points],
+                world=[(p.x, p.y, p.z) for p in world],
+                label=categories[0].category_name,
+                score=categories[0].score,
+            )
+            for points, world, categories in zip(
+                result.hand_landmarks, result.hand_world_landmarks, result.handedness
+            )
+        ]
+        return hands, elapsed_ms
 
     def close(self) -> None:
         self._landmarker.close()

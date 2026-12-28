@@ -7,7 +7,18 @@ import asyncio
 import logging
 from collections import deque
 
-from app.schemas.tracking import HandPointer, ServerMessage, TrackingStatus
+from app.schemas.tracking import (
+    CalibrationAction,
+    CalibrationEnded,
+    CalibrationEndReason,
+    CalibrationInfo,
+    CalibrationProgress,
+    HandClick,
+    HandCount,
+    HandPointer,
+    ServerMessage,
+    TrackingStatus,
+)
 from app.tracking.source import SourceFactory, TrackingSource
 
 logger = logging.getLogger(__name__)
@@ -27,10 +38,14 @@ class TrackingClient:
     def push(self, message: ServerMessage) -> None:
         if self._overflowed:
             return
-        if isinstance(message, HandPointer):
-            # An old position is worthless once there is a newer one.
+        if isinstance(message, (HandPointer, CalibrationProgress)):
+            # An old position or progress is worthless once there is a newer one;
+            # each hand has its own position.
             for index, pending in enumerate(self._pending):
-                if isinstance(pending, HandPointer):
+                if type(pending) is type(message) and (
+                    not isinstance(message, HandPointer)
+                    or pending.hand == message.hand
+                ):
                     del self._pending[index]
                     break
         self._pending.append(message)
@@ -58,10 +73,13 @@ class TrackingManager:
     def __init__(self, factory: SourceFactory) -> None:
         self._factory = factory
         self._clients: set[TrackingClient] = set()
-        # The camera each client asked for; the newest request comes last.
-        self._requesting: dict[TrackingClient, int] = {}
-        self._running: int | None = None  # camera of the current source
+        # The camera and hand count each client asked for; the newest comes last.
+        self._requesting: dict[TrackingClient, tuple[int, HandCount]] = {}
+        self._running: tuple[int, HandCount] | None = None  # of the current source
         self._source: TrackingSource | None = None
+        # The one client that is calibrating, and the last calibration.info.
+        self._calibrating: TrackingClient | None = None
+        self._info: CalibrationInfo | None = None
         self._generation = 0
         self._retry = False
         self._closing = False
@@ -82,6 +100,8 @@ class TrackingManager:
     def connect(self) -> TrackingClient:
         client = TrackingClient()
         client.push(self._status)
+        if self._info is not None:
+            client.push(self._info)
         self._clients.add(client)
         return client
 
@@ -89,19 +109,51 @@ class TrackingManager:
         self._clients.discard(client)
         self.request_stop(client)
 
-    def request_start(self, client: TrackingClient, camera: int) -> None:
+    def request_start(
+        self, client: TrackingClient, camera: int, hands: HandCount = 2
+    ) -> None:
         self._requesting.pop(client, None)
-        self._requesting[client] = camera
+        self._requesting[client] = (camera, hands)
         # Asking again for a camera that failed means: try again.
-        if self._status.state == "error" and camera == self._running:
+        if self._status.state == "error" and (camera, hands) == self._running:
             self._retry = True
         self._changed.set()
 
     def request_stop(self, client: TrackingClient) -> None:
+        if client is self._calibrating:
+            self.calibration(client, "cancel")
         self._requesting.pop(client, None)
         self._changed.set()
 
-    def _wanted_camera(self) -> int | None:
+    def calibration(self, client: TrackingClient, action: CalibrationAction) -> None:
+        """Only one client calibrates at a time, and only it can steer the run."""
+        if action == "start":
+            if not (
+                self._calibrating in (None, client)
+                and client in self._requesting
+                and self._status.state == "active"
+                and self._source is not None
+                and self._source.command(action)
+            ):
+                client.push(CalibrationEnded(reason="failed"))
+                return
+            self._calibrating = client
+        elif action == "cancel":
+            # Always answered, so that a page can never be left waiting.
+            client.push(CalibrationEnded(reason="cancelled"))
+            if client is self._calibrating:
+                self._calibrating = None
+                if self._source is not None:
+                    self._source.command(action)
+        elif client is self._calibrating and self._source is not None:
+            self._source.command(action)
+
+    def _end_calibration(self, reason: CalibrationEndReason) -> None:
+        if self._calibrating is not None:
+            self._calibrating.push(CalibrationEnded(reason=reason))
+            self._calibrating = None
+
+    def _wanted(self) -> tuple[int, HandCount] | None:
         if self._closing or not self._requesting:
             return None
         return next(reversed(self._requesting.values()))
@@ -110,16 +162,16 @@ class TrackingManager:
         while True:
             await self._changed.wait()
             self._changed.clear()
-            while self._retry or self._wanted_camera() != self._running:
+            while self._retry or self._wanted() != self._running:
                 self._retry = False
                 await self._stop_source()
-                camera = self._wanted_camera()
-                if camera is not None:
-                    await self._start_source(camera)
+                wanted = self._wanted()
+                if wanted is not None:
+                    await self._start_source(*wanted)
             if self._closing:
                 return
 
-    async def _start_source(self, camera: int) -> None:
+    async def _start_source(self, camera: int, hands: HandCount) -> None:
         loop = asyncio.get_running_loop()
         self._generation += 1
         generation = self._generation
@@ -130,11 +182,11 @@ class TrackingManager:
             except RuntimeError:
                 pass  # the loop is closed: the server is exiting
 
-        self._running = camera
+        self._running = (camera, hands)
         self._set_status(TrackingStatus(state="starting", camera=camera))
         try:
             self._source = self._factory()
-            await asyncio.to_thread(self._source.start, camera, emit)
+            await asyncio.to_thread(self._source.start, camera, hands, emit)
         except Exception:
             logger.exception("Could not start the tracking source")
             self._set_status(
@@ -145,6 +197,8 @@ class TrackingManager:
         if self._running is None:
             return
         self._generation += 1  # ignore whatever the old source still sends
+        self._end_calibration("cancelled")
+        self._info = None
         source, self._source = self._source, None
         if source is not None:
             try:
@@ -160,12 +214,30 @@ class TrackingManager:
         if isinstance(message, TrackingStatus):
             self._set_status(message)
             return
-        for client in self._requesting:
-            client.push(message)
+        if isinstance(message, CalibrationInfo):
+            self._info = message
+            for client in self._clients:
+                client.push(message)
+        elif isinstance(message, CalibrationProgress):
+            if self._calibrating is not None:
+                self._calibrating.push(message)
+        elif isinstance(message, CalibrationEnded):
+            self._end_calibration(message.reason)
+        else:
+            # The calibrating page tries the new values; its hand must not press
+            # buttons on other pages meanwhile. Hiding a ring still reaches them.
+            acts = isinstance(message, HandClick) or (
+                isinstance(message, HandPointer) and message.visible
+            )
+            for client in self._requesting:
+                if not acts or self._calibrating in (None, client):
+                    client.push(message)
 
     def _set_status(self, status: TrackingStatus) -> None:
         if status == self._status:
             return
         self._status = status
+        if status.state == "error":
+            self._end_calibration("failed")
         for client in self._clients:
             client.push(status)

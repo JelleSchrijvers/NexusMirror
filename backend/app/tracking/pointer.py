@@ -28,6 +28,7 @@ class PointerConfig:
     zone_bottom: float = 0.70
     appear_seconds: float = 0.2
     lost_seconds: float = 0.4
+    blink_seconds: float = 0.25
     click_lookback_seconds: float = 0.12
     min_cutoff: float = 1.2
     beta: float = 4.0
@@ -39,7 +40,12 @@ class PointerConfig:
             raise ValueError("zone_left must be below zone_right, both within 0..1")
         if not 0 <= self.zone_top < self.zone_bottom <= 1:
             raise ValueError("zone_top must be below zone_bottom, both within 0..1")
-        if min(self.appear_seconds, self.lost_seconds, self.click_lookback_seconds) < 0:
+        if min(
+            self.appear_seconds,
+            self.lost_seconds,
+            self.blink_seconds,
+            self.click_lookback_seconds,
+        ) < 0:
             raise ValueError("time settings cannot be negative")
         if self.min_cutoff <= 0 or self.beta < 0:
             raise ValueError("min_cutoff must be above 0 and beta cannot be negative")
@@ -195,8 +201,7 @@ class HandPointerTracker:
         self, now: float, previous: float | None, ratio: float, raw: Point
     ) -> PointerOutput:
         config = self._config
-        returning = self._in_gap
-        self._in_gap = False
+        away = 0.0 if self._last_seen is None else now - self._last_seen
         if self._session_start is None:
             self._session_start = now
         self._last_seen = now
@@ -213,9 +218,10 @@ class HandPointerTracker:
         smoothed = self._smooth(raw, now)
         if not self._visible:
             return _HIDDEN
-        # A hand that comes back from a gap with closed fingers must open first:
-        # the fingers may have closed out of view, which is no deliberate click.
-        if returning and ratio <= config.pinch_release:
+        # A hand that comes back with closed fingers must open first: they may have
+        # closed out of view. One or two missed frames do not count, because the
+        # quick movement of a real pinch often makes the detector miss a frame.
+        if away > config.blink_seconds and ratio <= config.pinch_release:
             self._armed = False
         if ratio < config.pinch_enter and self._armed:
             click = self._click_position(now, smoothed)
@@ -231,9 +237,7 @@ class HandPointerTracker:
             # Appearing again must start from scratch, so a flicker never shows a cursor.
             self._reset_session()
             return _HIDDEN
-        # Short gap: keep the last position and the pinch state; a new pinch must
-        # not start from the gap itself.
-        self._in_gap = True
+        # Short gap: keep the last position and the pinch state.
         return self._visible_output()
 
     def _visible_output(self) -> PointerOutput:
@@ -286,5 +290,4 @@ class HandPointerTracker:
         self._visible = False
         self._armed = False
         self._pinched = False
-        self._in_gap = False
         self._pos: Point = (0.0, 0.0)

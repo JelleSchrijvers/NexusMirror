@@ -218,15 +218,22 @@ def test_a_repeated_timestamp_does_not_repeat_the_click() -> None:
     assert tracker.update(0.5, image, pinch).clicked is None
 
 
-@pytest.mark.parametrize("fps", [5, 15, 30])
-def test_fingers_that_closed_during_a_gap_do_not_click_until_opened(fps: int) -> None:
+def test_fingers_that_closed_during_a_gap_do_not_click_until_opened() -> None:
     tracker = HandPointerTracker()
-    times = (i / fps for i in range(1000))
-    for _ in range(fps):
-        step(tracker, next(times), ratio=OPEN)
-    no_hand(tracker, next(times))
-    closed = [step(tracker, next(times), ratio=CLOSED) for _ in range(5)]
+    for i in range(10):
+        step(tracker, i / 15, ratio=OPEN)
+    no_hand(tracker, 0.8)
+    closed = [step(tracker, 0.95 + i / 15, ratio=CLOSED) for i in range(5)]
     assert closed[0].visible
     assert all(out.clicked is None for out in closed)
-    step(tracker, next(times), ratio=OPEN)
-    assert step(tracker, next(times), ratio=CLOSED).clicked is not None
+    step(tracker, 1.3, ratio=OPEN)
+    assert step(tracker, 1.4, ratio=CLOSED).clicked is not None
+
+
+def test_a_frame_missed_while_pinching_does_not_lose_the_click() -> None:
+    tracker = HandPointerTracker()
+    for i in range(10):
+        step(tracker, i / 15, ratio=OPEN)
+    no_hand(tracker, 10 / 15)
+    clicks = [step(tracker, (11 + i) / 15, ratio=CLOSED).clicked for i in range(4)]
+    assert sum(click is not None for click in clicks) == 1

@@ -19,13 +19,13 @@ from app.tracking.detector import Hand
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
 
-def make_hand(pinched: bool) -> Hand:
-    image = [(0.5, 0.45)] * 21
+def make_hand(pinched: bool, x: float = 0.5, label: str = "Left") -> Hand:
+    image = [(x, 0.45)] * 21
     world = [(0.0, 0.0, 0.0)] * 21
     world[9] = (0.0, 0.1, 0.0)  # hand size 0.1
     world[8] = (0.0, 0.1 if pinched else 0.2, 0.0)
     world[4] = (0.0, 0.1, 0.0) if pinched else (0.0, 0.05, 0.0)
-    return image, world
+    return Hand(image, world, label, 0.9)
 
 
 class FakeCapture:
@@ -49,18 +49,23 @@ class FakeCapture:
 
 
 class FakeDetector:
-    def __init__(self, script: list[Hand | None], error: bool = False) -> None:
+    # Each script entry: no hand, one hand, or a list of hands.
+    def __init__(
+        self, script: list[Hand | list[Hand] | None], error: bool = False
+    ) -> None:
         self.script = script
         self.error = error
         self.calls = 0
         self.closed = threading.Event()
 
-    def detect(self, frame: Any) -> tuple[Hand | None, float]:
+    def detect(self, frame: Any) -> tuple[list[Hand], float]:
         if self.error:
             raise RuntimeError("detector broke")
-        hand = self.script[min(self.calls, len(self.script) - 1)] if self.script else None
+        entry = self.script[min(self.calls, len(self.script) - 1)] if self.script else None
         self.calls += 1
-        return hand, 1.0
+        if isinstance(entry, Hand):
+            return [entry], 1.0
+        return entry or [], 1.0
 
     def close(self) -> None:
         self.closed.set()
@@ -83,7 +88,8 @@ class Run:
         self.capture = capture or FakeCapture()
         self.messages: list[ServerMessage] = []
         ticks = iter(range(10_000))
-        options.setdefault("detector_factory", lambda _config: self.detector)
+        options.setdefault("detector_factory", lambda _config, _hands: self.detector)
+        hands = options.pop("hands", 2)
         self.source = CameraSource(
             CameraConfig(model_path=model, fps=30),
             capture_opener=opener or (lambda _index, _cancelled: self.capture),
@@ -91,7 +97,7 @@ class Run:
             clock=lambda: next(ticks) / 10,
             **options,
         )
-        self.source.start(0, self.messages.append)
+        self.source.start(0, hands, self.messages.append)
 
     def wait(self, condition: Callable[[], bool]) -> None:
         deadline = time.monotonic() + 5
@@ -133,6 +139,39 @@ def test_one_click_for_a_scripted_pinch_and_invisible_once(tmp_path: Path) -> No
     assert any(m.pinched for m in pointers)
 
 
+def test_two_hands_pinch_and_click_independently(tmp_path: Path) -> None:
+    def frame(left: bool, right: bool) -> list[Hand]:
+        # Camera left is the user's right hand; MediaPipe's labels are swapped.
+        return [
+            make_hand(right, x=0.3, label="Left"),
+            make_hand(left, x=0.7, label="Right"),
+        ]
+
+    script = [frame(False, False)] * 5 + [frame(True, False)] * 3
+    script += [frame(True, True)] * 3 + [frame(False, True)] * 3
+    script += [frame(False, False)]
+    script = [hands[::-1] if i % 2 else hands for i, hands in enumerate(script)]
+    run = Run(tmp_path, detector=FakeDetector(script))
+    run.wait(lambda: run.detector.calls > len(script) + 3)
+    run.source.stop()
+    clicks = [m for m in run.messages if isinstance(m, HandClick)]
+    assert [click.hand for click in clicks] == ["left", "right"]
+    # Mirrored: the user's left hand is on the left of the screen.
+    assert clicks[0].x < 0.5 < clicks[1].x
+    for side, pinched_x in (("left", clicks[0].x), ("right", clicks[1].x)):
+        mine = [m for m in run.messages if isinstance(m, HandPointer) and m.hand == side]
+        assert all(m.x == pytest.approx(pinched_x) for m in mine if m.visible)
+        assert any(m.pinched for m in mine) and not mine[-1].pinched
+
+
+def test_one_hand_mode_keeps_the_real_side(tmp_path: Path) -> None:
+    hand = make_hand(False, x=0.7, label="Right")
+    run = Run(tmp_path, detector=FakeDetector([hand]), hands=1)
+    run.wait(lambda: run.detector.calls > 8)
+    run.source.stop()
+    assert {m.hand for m in run.messages if isinstance(m, HandPointer)} == {"left"}
+
+
 def test_frame_rate_is_limited(tmp_path: Path) -> None:
     run = Run(tmp_path)
     run.wait(lambda: run.detector.calls > 0)
@@ -144,7 +183,7 @@ def test_frame_rate_is_limited(tmp_path: Path) -> None:
 def test_missing_model(tmp_path: Path) -> None:
     messages: list[ServerMessage] = []
     source = CameraSource(CameraConfig(model_path=tmp_path / "none.task"))
-    source.run(0, messages.append, threading.Event())
+    source.run(0, 2, messages.append, threading.Event())
     assert [m.error for m in messages if isinstance(m, TrackingStatus)] == [
         "model_missing"
     ]
@@ -154,7 +193,7 @@ def test_missing_model(tmp_path: Path) -> None:
 def test_detector_that_cannot_load(
     tmp_path: Path, error: Exception, caplog: pytest.LogCaptureFixture
 ) -> None:
-    def broken(_config: CameraConfig) -> FakeDetector:
+    def broken(_config: CameraConfig, _hands: int) -> FakeDetector:
         raise error
 
     run = Run(tmp_path, detector_factory=broken)
@@ -221,7 +260,7 @@ def test_stop_while_the_detector_is_loading_never_opens_the_camera(
     detector = FakeDetector([])
     opened: list[int] = []
 
-    def slow(_config: CameraConfig) -> FakeDetector:
+    def slow(_config: CameraConfig, _hands: int) -> FakeDetector:
         loading.set()
         finish.wait(10)
         return detector

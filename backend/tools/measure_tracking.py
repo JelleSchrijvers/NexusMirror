@@ -36,7 +36,7 @@ from app.tracking.camera import (  # noqa: E402
     open_camera,
 )
 from app.tracking.config import DEFAULT_MODEL  # noqa: E402
-from app.tracking.detector import Hand, HandDetector  # noqa: E402
+from app.tracking.detector import HandDetector  # noqa: E402
 
 MODEL_URL = (
     "https://huggingface.co/litert-community/MediaPipe-HandLandmarker-Full/"
@@ -63,6 +63,8 @@ LIST_SECONDS = 4.0
 
 Point = tuple[float, float]
 Point3D = tuple[float, float, float]
+# (image points, 3D points in metres) of the one hand this tool measures
+Hand = tuple[list[Point], list[Point3D]]
 
 
 @dataclass(frozen=True)
@@ -480,7 +482,8 @@ def measure_phase(
                 continue
             seen, frame = item
             height, width = frame.shape[:2]
-            hand, elapsed_ms = detector.detect(frame)
+            hands, elapsed_ms = detector.detect(frame)
+            hand = (hands[0].image, hands[0].world) if hands else None
             record(data, hand, elapsed_ms, width, height)
             if info.preview:
                 show_preview(cv2, frame, hand, phase.key)

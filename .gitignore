@@ -20,3 +20,6 @@ Thumbs.db
 
 # Downloaded MediaPipe model; its licence is not stated, so it is not redistributed
 backend/models/
+
+# Saved calibration of this machine's cameras
+backend/data/

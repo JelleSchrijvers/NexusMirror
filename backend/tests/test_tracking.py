@@ -16,8 +16,8 @@ from app.tracking.manager import MAX_PENDING_MESSAGES, TrackingClient, TrackingM
 from app.tracking.simulator import SimStep, SimulatorSource, default_script
 from app.tracking.source import Emit, ThreadedTrackingSource
 
-START = {"v": 1, "type": "tracking.start", "camera": 0}
-STOP = {"v": 1, "type": "tracking.stop"}
+START = {"v": 2, "type": "tracking.start", "camera": 0, "hands": 2}
+STOP = {"v": 2, "type": "tracking.stop"}
 
 
 class FakeSource:
@@ -25,8 +25,17 @@ class FakeSource:
         self.camera: int | None = None
         self.emit: Emit | None = None
         self.stopped = False
+        self.hands: int | None = None
+        self.commands: list[str] = []
+        self.calibrates = True
 
-    def start(self, camera: int, emit: Emit) -> None:
+    def command(self, action: str) -> bool:
+        if self.calibrates:
+            self.commands.append(action)
+        return self.calibrates
+
+    def start(self, camera: int, hands: int, emit: Emit) -> None:
+        self.hands = hands
         self.camera = camera
         self.emit = emit
         emit(TrackingStatus(state="active", camera=camera))
@@ -121,7 +130,7 @@ def test_status_arrives_on_connect_and_no_camera_runs() -> None:
             "/ws/tracking", headers={"origin": "http://localhost:5173"}
         ) as socket:
             assert socket.receive_json() == {
-                "v": 1,
+                "v": 2,
                 "type": "tracking.status",
                 "state": "off",
                 "error": None,
@@ -182,8 +191,8 @@ def test_only_requesting_clients_get_the_hand_and_old_sources_are_ignored() -> N
             await asyncio.sleep(0.1)
             old, new = sources.made
             assert old.emit is not None and new.emit is not None
-            old.emit(HandClick(x=0.1, y=0.1))
-            new.emit(HandClick(x=0.9, y=0.9))
+            old.emit(HandClick(hand="right", x=0.1, y=0.1))
+            new.emit(HandClick(hand="right", x=0.9, y=0.9))
             await asyncio.sleep(0.05)
             clicks = [m for m in user._pending if isinstance(m, HandClick)]
             assert [click.x for click in clicks] == [0.9]
@@ -197,13 +206,20 @@ def test_bad_messages_are_ignored() -> None:
         "not json",
         "[]",
         "{}",
+        '{"v":1,"type":"tracking.start","camera":0,"hands":2}',
+        '{"type":"tracking.start","camera":0,"hands":2}',
+        '{"v":2,"type":"tracking.start","camera":10,"hands":2}',
+        '{"v":2,"type":"tracking.start","camera":"1","hands":2}',
+        '{"v":2,"type":"tracking.start","camera":true,"hands":2}',
+        '{"v":2,"type":"tracking.start","camera":0,"hands":2,"extra":1}',
         '{"v":2,"type":"tracking.start","camera":0}',
-        '{"type":"tracking.start","camera":0}',
-        '{"v":1,"type":"tracking.start","camera":10}',
-        '{"v":1,"type":"tracking.start","camera":"1"}',
-        '{"v":1,"type":"tracking.start","camera":true}',
-        '{"v":1,"type":"tracking.start","camera":0,"extra":1}',
-        '{"v":1,"type":"hand.click","x":0,"y":0}',
+        '{"v":2,"type":"tracking.start","camera":0,"hands":0}',
+        '{"v":2,"type":"tracking.start","camera":0,"hands":3}',
+        '{"v":2,"type":"tracking.start","camera":0,"hands":true}',
+        '{"v":2,"type":"tracking.start","camera":0,"hands":1.0}',
+        '{"v":2,"type":"calibration.finish"}',
+        '{"v":2,"type":"calibration.start","extra":1}',
+        '{"v":2,"type":"hand.click","hand":"left","x":0,"y":0}',
         "[" * 1000,
         " " * 2000,
     ]
@@ -224,10 +240,11 @@ def test_pointer_and_click_reach_the_client() -> None:
             start(socket)
             emit = sources.made[0].emit
             assert emit is not None
-            emit(HandClick(x=0.25, y=0.75))
+            emit(HandClick(hand="right", x=0.25, y=0.75))
             assert socket.receive_json() == {
-                "v": 1,
+                "v": 2,
                 "type": "hand.click",
+                "hand": "right",
                 "x": 0.25,
                 "y": 0.75,
             }
@@ -247,14 +264,14 @@ def test_shutdown_stops_the_source_while_a_client_still_wants_it() -> None:
     assert sources.running() == []
 
 
-def pointer(x: float) -> HandPointer:
-    return HandPointer(visible=True, x=x, y=0.5, pinched=False)
+def pointer(x: float, hand: str = "right") -> HandPointer:
+    return HandPointer(hand=hand, visible=True, x=x, y=0.5, pinched=False)
 
 
 def test_a_slow_client_keeps_only_the_newest_pointer_and_every_click() -> None:
     async def scenario() -> list[object]:
         client = TrackingClient()
-        click = HandClick(x=0.1, y=0.1)
+        click = HandClick(hand="right", x=0.1, y=0.1)
         status = TrackingStatus(state="active", camera=0)
         for message in (status, pointer(0.1), click, pointer(0.2), pointer(0.3), click):
             client.push(message)
@@ -262,17 +279,28 @@ def test_a_slow_client_keeps_only_the_newest_pointer_and_every_click() -> None:
 
     assert asyncio.run(scenario()) == [
         TrackingStatus(state="active", camera=0),
-        HandClick(x=0.1, y=0.1),
+        HandClick(hand="right", x=0.1, y=0.1),
         pointer(0.3),
-        HandClick(x=0.1, y=0.1),
+        HandClick(hand="right", x=0.1, y=0.1),
     ]
+
+
+def test_a_slow_client_keeps_the_newest_pointer_of_each_hand() -> None:
+    async def scenario() -> list[object]:
+        client = TrackingClient()
+        for message in (pointer(0.1, "left"), pointer(0.2), pointer(0.3, "left")):
+            client.push(message)
+        client.push(pointer(0.4))
+        return [await client.next_message() for _ in range(2)]
+
+    assert asyncio.run(scenario()) == [pointer(0.3, "left"), pointer(0.4)]
 
 
 def test_a_client_that_never_reads_is_given_up() -> None:
     async def scenario() -> object:
         client = TrackingClient()
         for _ in range(MAX_PENDING_MESSAGES * 3):
-            client.push(HandClick(x=0, y=0))
+            client.push(HandClick(hand="right", x=0, y=0))
         return await client.next_message()
 
     assert asyncio.run(scenario()) is None
@@ -317,14 +345,14 @@ def test_asking_again_after_an_error_retries() -> None:
 
 
 class Crashing(ThreadedTrackingSource):
-    def run(self, camera: int, emit: Emit, stopping: object) -> None:
+    def run(self, camera: int, hands: int, emit: Emit, stopping: object) -> None:
         raise OSError("boom")
 
 
 def test_a_crashing_source_reports_tracking_failed() -> None:
     seen: list[object] = []
     source = Crashing()
-    source.start(1, seen.append)
+    source.start(1, 2, seen.append)
     wait_until(lambda: bool(seen))
     source.stop()
     source.stop()
@@ -339,12 +367,13 @@ def test_simulator_emits_one_click_per_pinch_and_hides_a_lost_hand() -> None:
         SimStep(0.3, 0.3, visible=False, pinched=True),
     ]
     seen: list[Any] = []
-    source = SimulatorSource(steps, interval=0.001, repeat=False)
-    source.start(0, seen.append)
-    wait_until(lambda: len(seen) >= 6)
+    source = SimulatorSource({"right": steps}, interval=0.001, repeat=False)
+    source.start(0, 2, seen.append)
+    wait_until(lambda: len(seen) >= 7)
     source.stop()
     assert [message.type for message in seen] == [
         "tracking.status",
+        "calibration.info",
         "hand.pointer",
         "hand.pointer",
         "hand.click",
@@ -352,6 +381,18 @@ def test_simulator_emits_one_click_per_pinch_and_hides_a_lost_hand() -> None:
         "hand.pointer",
     ]
     assert not seen[-1].visible and not seen[-1].pinched
+
+
+@pytest.mark.parametrize(("hands", "expected"), [(1, {"right"}), (2, {"left", "right"})])
+def test_simulator_sends_the_asked_number_of_hands(
+    hands: int, expected: set[str]
+) -> None:
+    seen: list[Any] = []
+    source = SimulatorSource(interval=0.001)
+    source.start(0, hands, seen.append)
+    wait_until(lambda: len(seen) >= 12)
+    source.stop()
+    assert {m.hand for m in seen if isinstance(m, HandPointer)} == expected
 
 
 def test_default_script_is_deterministic_on_screen_and_moves_smoothly() -> None:
@@ -365,7 +406,7 @@ def test_default_script_is_deterministic_on_screen_and_moves_smoothly() -> None:
 
 def test_source_choice(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv(SOURCE_VARIABLE, "simulator")
-    assert source_factory_from_env() is SimulatorSource
+    assert isinstance(source_factory_from_env()(), SimulatorSource)
     monkeypatch.setenv(SOURCE_VARIABLE, "webcam")
     with pytest.raises(ValueError):
         source_factory_from_env()
